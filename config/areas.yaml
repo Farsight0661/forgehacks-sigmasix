@@ -1,0 +1,29 @@
+# Search areas the scripts know about.
+#
+# To add your own area, copy the "demo" block, give it a new name, and change
+# the bounding box. You can get a bounding box by drawing a rectangle at
+# https://boundingbox.klokantech.com (choose "CSV" at the bottom; the numbers
+# come out in the order west,south,east,north, which is what we use here).
+#
+# Keep areas small while testing (a few km across). Elevation data only covers
+# the United States (USGS 3DEP).
+
+areas:
+  demo:
+    description: About 3 km x 3 km around Bear Lake, Rocky Mountain National Park, Colorado
+    # [west, south, east, north] in degrees (longitude, latitude)
+    bbox: [-105.665, 40.300, -105.630, 40.327]
+    # Size of one grid cell in metres. 30 is quick; 10 matches the source data.
+    cell_size_m: 30
+    # Where the missing person was last seen [longitude, latitude].
+    # The placeholder heat map and the planners use it.
+    last_known_point: [-105.6455, 40.3120]
+    # Where the drone takes off [longitude, latitude].
+    home: [-105.6440, 40.3105]
+
+  tiny:
+    description: About 1.2 km x 1.2 km (inside demo), for quick tests
+    bbox: [-105.652, 40.306, -105.638, 40.317]
+    cell_size_m: 30
+    last_known_point: [-105.6455, 40.3120]
+    home: [-105.6440, 40.3105]

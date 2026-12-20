@@ -1,0 +1,11 @@
+# Python packages for the planner. Install with:  pip install -r requirements.txt
+numpy>=1.26
+scipy>=1.11
+rasterio>=1.3      # reads/writes GeoTIFF elevation files (includes GDAL)
+pyproj>=3.6        # converts between lat/lon and metres
+shapely>=2.0       # shapes: trails, lakes, flight paths
+requests>=2.31     # downloads from the internet
+certifi            # up-to-date list of trusted HTTPS certificates
+pyyaml>=6.0        # reads config/areas.yaml
+matplotlib>=3.8    # preview pictures
+pytest>=8.0        # runs the tests in tests/
