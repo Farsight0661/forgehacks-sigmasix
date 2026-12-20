@@ -23,6 +23,7 @@ import requests
 
 OVERPASS_URLS = [
     "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
 ]
 
@@ -53,12 +54,16 @@ out geom;
 """
 
 
-def download_osm(bbox, out_path: str | Path, retries: int = 3) -> Path:
-    """Ask Overpass for the area's features and save the raw JSON answer."""
+def download_osm(bbox, out_path: str | Path, retries: int = 4) -> Path:
+    """Ask Overpass for the area's features and save the raw JSON answer.
+
+    The free Overpass servers are often busy ("at capacity"). We try each
+    server in turn and wait longer after every round, as Overpass asks.
+    """
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     query = overpass_query(bbox)
-    last_err = None
+    errors = []
     for attempt in range(retries):
         for url in OVERPASS_URLS:
             try:
@@ -67,22 +72,27 @@ def download_osm(bbox, out_path: str | Path, retries: int = 3) -> Path:
                     url,
                     data={"data": query},
                     timeout=180,
-                    headers={"User-Agent": "sar-drone-planner (hackathon project)"},
+                    headers={"User-Agent": "sar-drone-planner/0.1 (ForgeHacks hackathon project)"},
                 )
-                if r.status_code == 429 or r.status_code >= 500:
-                    last_err = RuntimeError(f"{url} answered {r.status_code} (busy)")
+                if r.status_code != 200:
+                    errors.append(f"{url}: HTTP {r.status_code}")
+                    print(f"    busy or refused (HTTP {r.status_code})")
                     continue
-                r.raise_for_status()
                 data = r.json()
                 out_path.write_text(json.dumps(data))
                 print(f"  saved {out_path}  ({len(data.get('elements', []))} OSM features)")
                 return out_path
             except (requests.RequestException, ValueError) as err:
-                last_err = err
-        wait = 10 * (attempt + 1)
-        print(f"  Overpass is busy, waiting {wait} s and trying again ...")
-        time.sleep(wait)
-    raise RuntimeError(f"Could not download OpenStreetMap data: {last_err}")
+                errors.append(f"{url}: {type(err).__name__}")
+                print(f"    failed ({type(err).__name__})")
+        if attempt < retries - 1:
+            wait = 15 * 2**attempt
+            print(f"  all servers busy, waiting {wait} s and trying again ...")
+            time.sleep(wait)
+    raise RuntimeError(
+        "Could not download OpenStreetMap data. The free servers may be busy; "
+        "try again in a few minutes.\n  " + "\n  ".join(errors[-len(OVERPASS_URLS):])
+    )
 
 
 def categorize(tags: dict) -> str | None:

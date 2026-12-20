@@ -94,3 +94,18 @@ def test_parse_multipolygon_with_hole():
     forest = parse_osm(data)["forest"]
     assert len(forest) == 1
     assert abs(forest[0].area - 0.96) < 1e-9
+
+
+def test_parse_real_overpass_sample():
+    """A trimmed piece of a real Overpass answer for the demo area (Dec 2026).
+    Bear Lake is a multipolygon whose outline is split across two ways."""
+    import json
+    from pathlib import Path
+
+    data = json.loads((Path(__file__).parent / "fixtures" / "overpass_bear_lake_sample.json").read_text())
+    feats = parse_osm(data)
+    assert len(feats["trail"]) == 2
+    assert len(feats["road"]) == 1
+    assert len(feats["water"]) == 2  # the lake and the creek
+    lake = next(f for f in feats["water"] if f.geom_type in ("Polygon", "MultiPolygon"))
+    assert lake.area > 0
