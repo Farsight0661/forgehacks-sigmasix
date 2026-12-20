@@ -23,6 +23,9 @@ import requests
 
 OVERPASS_URLS = [
     "https://overpass-api.de/api/interpreter",
+    # The two machines behind overpass-api.de, tried directly when it is busy.
+    "https://lz4.overpass-api.de/api/interpreter",
+    "https://z.overpass-api.de/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
@@ -95,7 +98,13 @@ def download_osm(bbox, out_path: str | Path, retries: int = 3) -> Path:
                     errors.append(f"{url}: HTTP {r.status_code} {hint}")
                     print(f"    busy or refused (HTTP {r.status_code}) {hint}")
                     continue
-                data = r.json()
+                try:
+                    data = r.json()
+                except ValueError:
+                    head = " ".join(r.text.split())[:100]
+                    errors.append(f"{url}: not JSON: {head}")
+                    print(f"    answered with something that isn't map data: {head!r}")
+                    continue
                 if "elements" not in data:
                     raise ValueError("answer has no 'elements'")
                 if data.get("remark") and "error" in data["remark"].lower():
