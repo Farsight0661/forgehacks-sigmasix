@@ -20,7 +20,10 @@ def main():
         print(f"Already have {out} (use --force to download again)")
         return
     print(f"Downloading OpenStreetMap features for '{area.name}' {area.bbox}")
-    download_osm(area.bbox, out)
+    try:
+        download_osm(area.bbox, out)
+    except RuntimeError as err:
+        raise SystemExit(f"\n{err}")
 
 
 if __name__ == "__main__":

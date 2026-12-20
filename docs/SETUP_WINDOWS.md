@@ -64,7 +64,7 @@ double-click the `.png` files to look at them.
 |---|---|
 | `'python' is not recognized` | Reinstall Python and tick "Add python.exe to PATH", or use `py` instead of `python` |
 | `No module named 'rasterio'` (or similar) | You forgot `.venv\Scripts\activate`, or `pip install -r requirements.txt` didn't finish |
-| `Overpass is busy` | The free OpenStreetMap server is overloaded. Wait a minute and run again; downloads that worked are kept |
+| `Could not download OpenStreetMap data` | The free OpenStreetMap servers are overloaded. Wait a few minutes and run again. If it keeps failing, the error message lists steps to get the same file by hand from overpass-turbo.eu. `prepare_area.py` carries on without trails and roads in the meantime |
 | `SSL certificate problem` | Run `pip install --upgrade certifi` and try again. On a school or work network, try a home network |
 | `Could not open USGS tile` | Check your internet. USGS data only covers the United States |
 

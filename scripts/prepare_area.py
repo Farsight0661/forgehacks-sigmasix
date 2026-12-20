@@ -35,8 +35,13 @@ def main():
     dl = ["--area", args.area] + (["--force"] if args.force else [])
     try:
         run("download_elevation.py", dl)
-        run("download_osm.py", dl)
-        run("build_grid.py", common)
+        try:
+            run("download_osm.py", dl)
+            run("build_grid.py", common)
+        except subprocess.CalledProcessError:
+            print("\nWARNING: no OpenStreetMap data, so the grid has height and slope only")
+            print("(no trails, roads or water). Fix the download and run this again later.\n")
+            run("build_grid.py", common + ["--no-osm"])
         run("make_placeholder_heatmap.py", ["--area", args.area])
         run("plan_lawnmower.py", ["--area", args.area])
     except subprocess.CalledProcessError:
