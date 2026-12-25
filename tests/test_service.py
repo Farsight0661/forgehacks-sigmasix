@@ -30,7 +30,8 @@ def test_answer_shape(answer):
     h = answer["heatmap"]
     assert len(h["values"]) == h["rows"] * h["cols"]
     assert sum(h["values"]) == pytest.approx(1, abs=0.01)
-    assert h["corners"]["nw"]["lat"] > h["corners"]["sw"]["lat"] and h["corners"]["nw"]["lon"] < h["corners"]["ne"]["lon"]
+    nw, ne, sw = (h["corners"][k] for k in ("nw", "ne", "sw"))  # each is [lon, lat]
+    assert nw[1] > sw[1] and nw[0] < ne[0]
     for key in ("smart", "lawnmower", "expanding_square"):
         assert answer[key]["format"] == "sar-waypoints"
         assert all(w["t_s"] is not None for w in answer[key]["drones"][0]["waypoints"])

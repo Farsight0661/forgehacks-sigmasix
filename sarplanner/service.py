@@ -108,7 +108,7 @@ class PlanService:
         lat_lon = [g.cell_center_lonlat(r, c) for r, c in ((-0.5, -0.5), (-0.5, g.cols - 0.5), (g.rows - 0.5, g.cols - 0.5), (g.rows - 0.5, -0.5))]
         frame = {
             "rows": g.rows, "cols": g.cols, "cell_size_m": g.cell_size_m,
-            "corners": {k: {"lat": round(float(la), 6), "lon": round(float(lo), 6)} for k, (lo, la) in zip(("nw", "ne", "se", "sw"), lat_lon)},
+            "corners": {k: [round(float(lo), 6), round(float(la), 6)] for k, (lo, la) in zip(("nw", "ne", "se", "sw"), lat_lon)},
         }
         return {
             "request": {**req, "area": name, "subject": subject, "hours_missing": hours, "battery_min": battery, "horizon_min": horizon, "drones": drones},

@@ -44,7 +44,7 @@ You get back:
 | Field | Meaning |
 |---|---|
 | `request` | What was planned, with defaults filled in |
-| `heatmap` | `rows`, `cols`, `values` (row by row from the north-west, adds up to 1), `corners` (`nw`, `ne`, `se`, `sw` as lat/lon) and `chance_inside_area` (a rough estimate) |
+| `heatmap` | `rows`, `cols`, `values` (row by row from the north-west, adds up to 1), `corners` (`nw`, `ne`, `se`, `sw`, each `[lon, lat]`) and `chance_inside_area` (a rough estimate) |
 | `updates` | The heat map after each battery **if nobody has been found**: `minute`, `rows`, `cols`, `values`. A third of the detail (`cells_per_value` = 3), and the same corners to within a few cells |
 | `smart`, `lawnmower`, `expanding_square` | Plans in the waypoint format of [FILE_FORMATS.md](FILE_FORMATS.md), plus `found_by_minute`. A plan is `null` if no flight fits |
 | `minutes` | 0, 1, 2, ... the minute of each `found_by_minute` value |
