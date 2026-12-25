@@ -22,8 +22,6 @@ Several drones can share one search: ask for 2 to 6 and they split the heat map.
 
 ## Does it work?
 
-> The numbers below are waiting for an independent check. Don't quote them yet.
-
 We planned **360 simulated searches** in three parks the model had never seen,
 and scored each on 30 simulated people (10,800 in all). Every method had the same
 drones, batteries and launch point. Share of people found within 3 hours:
@@ -80,6 +78,9 @@ roadside spots, moving between batteries, and carrying the drone in on foot, and
 none helped. Even launching from the last-seen point itself at no cost would add
 only 0.5 percentage points for TRACE and 1.4 for the square (64 cases, training
 and validation parks). So TRACE launches from the nearest road.
+
+A second run of the whole test, from a fresh terrain download, gave the same
+results (commit 1aeb872).
 
 Details: `web/data/benchmark.json`, `results/`, and `docs/API.md`.
 
