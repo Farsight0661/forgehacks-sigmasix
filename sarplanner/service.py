@@ -101,9 +101,11 @@ class PlanService:
         def mission(sorties, label):
             if not sorties:
                 return None
-            curve = merge_looks(air, sorties).found_by(shown, minutes)
+            looks = merge_looks(air, sorties)
+            curve, once = looks.found_by(shown, minutes), looks.found_by(shown, minutes, one_chance=True)
             out = to_mission(air, sorties, home, label, {"probability_covered": round(float(curve[-1]), 4)}).to_dict()
             out["found_by_minute"] = [round(float(v), 4) for v in curve]
+            out["found_by_minute_one_chance"] = [round(float(v), 4) for v in once]
             return out
 
         lat_lon = [g.cell_center_lonlat(r, c) for r, c in ((-0.5, -0.5), (-0.5, g.cols - 0.5), (g.rows - 0.5, g.cols - 0.5), (g.rows - 0.5, -0.5))]

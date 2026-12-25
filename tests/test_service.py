@@ -35,7 +35,9 @@ def test_answer_shape(answer):
     for key in ("smart", "lawnmower", "expanding_square"):
         assert answer[key]["format"] == "sar-waypoints"
         assert all(w["t_s"] is not None for w in answer[key]["drones"][0]["waypoints"])
-        assert len(answer[key]["found_by_minute"]) == len(answer["minutes"]) == 61
+        both, once = answer[key]["found_by_minute"], answer[key]["found_by_minute_one_chance"]
+        assert len(both) == len(once) == len(answer["minutes"]) == 61
+        assert all(b <= a for a, b in zip(both, once))
     for u in answer["updates"]:
         assert len(u["values"]) == u["rows"] * u["cols"] and sum(u["values"]) == pytest.approx(1, abs=0.01)
     json.dumps(answer, allow_nan=False)

@@ -116,8 +116,9 @@ def run_park(job):
         for key, sorties in flights.items():
             looks = merge_looks(air, sorties)
             for grp, cells in groups.items():
-                row["t"][(grp, *key)] = found_minutes(looks, np.where(cells < 0, -1, air.cells(cells, part)), luck)
-            row["t"][("once", *key)] = found_minutes(looks, np.where(groups["main"] < 0, -1, air.cells(groups["main"], part)), luck, one_chance=True)
+                where = np.where(cells < 0, -1, air.cells(cells, part))
+                row["t"][(grp, *key)] = found_minutes(looks, where, luck)
+                row["t"][(grp + "_once", *key)] = found_minutes(looks, where, luck, one_chance=True)
         everything = [s for f in flights.values() for s in f]
         row["clear"], row["high"] = clearance(air, flights["smart", launches[0], drone_counts[0]])
         row["longest_s"] = max(float(s.track[-1, 3]) for s in everything)
@@ -201,9 +202,9 @@ def main():
         r_end, c_end = ratio(m, launch, n, end, grp)
         return {"times_as_many_found_60_min": r60, "range95_60_min": c60, "times_as_many_found_end": r_end, "range95_end": c_end}
 
-    def group(key):
+    def group(key, grp="main"):
         return {
-            str(v): {"cases": len(sel), **{m: share(m, first, n0, end, sel=sel) for m in METHODS}}
+            str(v): {"cases": len(sel), **{m: share(m, first, n0, end, grp, sel) for m in METHODS}}
             for v in sorted({r[key] for r in rows})
             for sel in [[r for r in rows if r[key] == v]]
         }
@@ -219,10 +220,13 @@ def main():
             "median_min": {m: median_or_none(times(m, launch, n)) for m in ("smart", "lawnmower", "expanding_square")},
             "smart_vs": {m: versus(m, launch, n) for m in others},
             "trees_one_chance": {
-                "found_60_min": {m: share(m, launch, n, 60, "once") for m in METHODS},
-                "found_end": {m: share(m, launch, n, end, "once") for m in METHODS},
-                "smart_vs": {m: versus(m, launch, n, "once") for m in others},
-                "by_park": {pk: {m: share(m, launch, n, end, "once", [r for r in rows if r["park"] == pk]) for m in METHODS} for pk in parks},
+                "found_60_min": {m: share(m, launch, n, 60, "main_once") for m in METHODS},
+                "found_end": {m: share(m, launch, n, end, "main_once") for m in METHODS},
+                "curves": {m: curve(times(m, launch, n, "main_once"), minutes) for m in ("smart", "lawnmower", "expanding_square")},
+                "different_behaviour": {m: share(m, launch, n, end, "odd_once") for m in METHODS},
+                "old_walkers": {m: share(m, launch, n, end, "old_once") for m in METHODS},
+                "smart_vs": {m: versus(m, launch, n, "main_once") for m in others},
+                "by_park": {pk: {m: share(m, launch, n, end, "main_once", [r for r in rows if r["park"] == pk]) for m in METHODS} for pk in parks},
             },
             "faster_share_vs_expanding_square": sooner(a, b), "slower_share_vs_expanding_square": sooner(b, a),
             "by_park": {pk: {m: share(m, launch, n, end, sel=[r for r in rows if r["park"] == pk]) for m in METHODS} for pk in parks},
@@ -242,6 +246,7 @@ def main():
         "methods": {m: {"label": LABELS[m], "found_60_min": share(m, first, n0, 60), "found_end": share(m, first, n0, end)} for m in METHODS},
         "smart_vs": {m: versus(m, first, n0) for m in METHODS if m != "smart"},
         "by_park": group("park"), "by_subject": group("subject"), "by_hours_missing": group("hours"),
+        "trees_one_chance": {"by_park": group("park", "main_once"), "by_subject": group("subject", "main_once"), "by_hours_missing": group("hours", "main_once")},
         "different_behaviour": {m: {"found_60_min": share(m, first, n0, 60, "odd"), "found_end": share(m, first, n0, end, "odd")} for m in METHODS},
         # Every number of drones and launch rule.
         "setups": [setup(launch, n) for launch in args.launch for n in args.drones],

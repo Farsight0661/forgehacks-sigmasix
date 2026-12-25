@@ -245,11 +245,14 @@ class Looks:
         """Chance that a person in each cell has still not been spotted."""
         return (1 - self.air.see) ** self.count
 
-    def found_by(self, p: np.ndarray, minutes) -> np.ndarray:
-        """Chance of having found the person by each minute, if ``p`` is right."""
+    def found_by(self, p: np.ndarray, minutes, one_chance: bool = False) -> np.ndarray:
+        """Chance of having found the person by each minute, if ``p`` is right.
+        ``one_chance``: under trees, only the first pass can spot them (docs/DRONE.md)."""
         see = self.air.see.ravel()[self.cell]
         k = np.arange(len(self.cell)) - self._from[self.cell]  # looks this cell had before
         gain = p.ravel()[self.cell] * see * (1 - see) ** k
+        if one_chance:
+            gain[(self.air.terrain["forest"].ravel()[self.cell] == 1) & (k > 0)] = 0
         order = np.argsort(self.when, kind="stable")
         total = np.concatenate([[0.0], np.cumsum(gain[order])])
         return total[np.searchsorted(self.when[order], np.asarray(minutes) * 60.0, side="right")]
