@@ -196,6 +196,7 @@
     <p class="lede" id="resSub"></p>
     <p class="early" id="resEarly" hidden>Early numbers. We are rerunning the test with a real drone's camera, and TRACE's lead may shrink.</p>
     <div id="resPeople"></div>
+    <section class="longer" id="resLong" hidden><h2 id="resLongTitle"></h2><div class="scroll"><table id="resLongTable"></table></div></section>
     <div class="cols">
       <div><h2>How we tested</h2><p id="resHow"></p><p id="resDrone" hidden>The drone is based on the Freefly Astro's published specs, carrying a Wiris Pro thermal camera. We have not flown one. The chances of spotting someone are our estimates, based on studies of deer and of people under trees.</p></div>
       <div><h2>What this does not prove</h2><p id="resLimits"></p></div>
@@ -203,6 +204,7 @@
     <details><summary>See the details</summary>
       <div class="ways" id="resWays" role="group" aria-label="How repeat looks count" hidden></div>
       <figure><figcaption><h2>People found as the search goes on</h2></figcaption><p class="small">Out of 100 simulated people, with one drone. The flat steps are battery swaps.</p><div class="chart" id="chart"></div></figure>
+      <figure id="longFig"><figcaption><h2>Over a longer search</h2></figcaption><p class="small">The same test for 12 hours, out of 100 simulated people, with one drone.</p><div class="chart" id="chartLong"></div></figure>
       <figure><figcaption><h2>By how long they had been missing</h2></figcaption><p class="small">People found within 3 hours, out of 100, with one drone.</p><div id="groups" class="groups"></div></figure>
       <figure id="fleetFig" hidden><figcaption><h2>By number of drones</h2></figcaption><p class="small">People found within 3 hours, out of 100. Both searches get the same number of drones.</p><div id="fleets" class="groups"></div></figure>
       <figure><figcaption><h2>What the trained model adds</h2></figcaption><p class="prose" id="resWhy"></p></figure>

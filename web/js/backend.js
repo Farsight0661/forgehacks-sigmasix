@@ -100,6 +100,11 @@ export function readPlan(terrain, reply) {
     // The planner's own curve allows for people the camera misses. Ours does not.
     byMinute: Float32Array.from(m.found_by_minute),
     byMinuteLow: m.found_by_minute_one_chance && Float32Array.from(m.found_by_minute_one_chance),
+    // The same flights if the person stays where they were at launch, which is what the replay draws.
+    parked: m.found_by_minute_stay_put && {
+      byMinute: Float32Array.from(m.found_by_minute_stay_put),
+      byMinuteLow: Float32Array.from(m.found_by_minute_stay_put_one_chance),
+    },
     stats: m.stats, homeHeight: m.home.alt_amsl_m,
   };
   return {
@@ -113,6 +118,7 @@ export async function loadForest(terrain) {
   const r = await fetch('data/forest.json');
   const f = await r.json();
   const bits = Uint8Array.from(atob(f.forest_bits_b64), (c) => c.charCodeAt(0));
+  terrain.credit += ` Tree cover: ${f.credit}.`;
   const frame = { corners: f.corners, width: f.cols, height: f.rows };
   terrain.spotChance = (x, y) => {
     const [c, r2] = fromLonLat(frame, ...toLonLat(terrain, x, y)).map(Math.floor);

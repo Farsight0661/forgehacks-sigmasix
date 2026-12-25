@@ -295,6 +295,8 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap
 .grp p + p::before { background: var(--ink); }
 .prose { margin-top: 10px; color: var(--soft); max-width: 60em; }
 .grp p span { padding-top: 4px; white-space: nowrap; }
+.longer { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--line); }
+.longer h2 { margin-bottom: 8px; }
 .cols { margin-top: 48px; display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
 .cols p { margin-top: 10px; color: var(--soft); max-width: 36em; }
 details { margin-top: 40px; }

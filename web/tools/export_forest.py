@@ -23,10 +23,10 @@ def main():
         "cols": forest.shape[1],
         "corners": corners,
         "forest_bits_b64": base64.b64encode(np.packbits(forest == 1).tobytes()).decode(),
-        "credit": "OpenStreetMap contributors",
+        "credit": "© ESA WorldCover project 2021, contains modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium, CC BY 4.0",
     }
     path = ROOT / "web/data/forest.json"
-    path.write_text(json.dumps(out, separators=(",", ":")))
+    path.write_text(json.dumps(out, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     print(f"{path}: {forest.mean():.0%} woods, {path.stat().st_size / 1e3:.0f} kB")
 
 

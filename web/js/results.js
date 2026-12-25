@@ -18,7 +18,8 @@ const METHODS = [
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const MAIN = METHODS.slice(0, 2); // the closest two, for the small charts
 
-export function showResults(b) {
+/** b is the main 3-hour test. long is the same test with a 12-hour search, once there is one. */
+export function showResults(b, long) {
   const high = b.setups[0];
   // The same flights scored again, with one chance only to spot someone under trees.
   const low = high.trees_one_chance;
@@ -54,14 +55,30 @@ export function showResults(b) {
     return row;
   }));
 
-  $('resHow').textContent = `We hid ${b.n.toLocaleString('en-US')} simulated people in ${b.cases} searches, in ${b.parks.length} parks the model had never seen. Every search got the same drone, batteries and launch point. The standard spiral, also called an expanding square, circles outward from the last place seen. The lawnmower grid sweeps the whole map in straight lines.`;
-  const both = (k, of) => `${range(...[low ?? high, high].map((s) => s[of][k]), ' to ')} in 100`;
-  $('resLimits').textContent = `No real search has been tested. The simulated people move by the same kind of rules the model learned from. When we changed those rules so people linger on steep ground, TRACE found ${both('smart', 'old_walkers')} and the spiral ${both('expanding_square', 'old_walkers')}. The test also assumes people stay put, and a camera that spots ${pct(FLIGHT.seeOpen)} of them in the open and ${pct(FLIGHT.seeTrees)} under trees. Around Bear Lake, the model keeps long-missing hikers closer in than the simulation does.`;
+  $('resLong').hidden = $('longFig').hidden = !long;
+  if (long) {
+    const [solo] = long.setups;
+    const team = long.setups.find((s) => s.drones === 4 && s.launch === solo.launch);
+    const found = (s) => METHODS.map((m) => `${range(s.trees_one_chance.found_end[m.key], s.found_end[m.key])}%`);
+    const rows = [[`${hours} hours, one drone`, ...found(high)], [`${long.horizon_min / 60} hours, one drone`, ...found(solo)]];
+    if (team) rows.push([`${long.horizon_min / 60} hours, four drones`, ...found(team)]);
+    $('resLongTitle').textContent = `If the search goes on for ${long.horizon_min / 60} hours`;
+    table($('resLongTable'), ['People found', ...METHODS.map((m) => m.name)], rows);
+  }
+
+  $('resHow').textContent = `We hid ${b.n.toLocaleString('en-US')} simulated people in ${b.cases} searches, in ${b.parks.length} parks the model had never seen. Every search got the same drone, batteries and launch point. The standard spiral, also called an expanding square, circles outward from the last place seen. The lawnmower grid sweeps the whole map in straight lines.${b.stay_put ? ` People still on the move at launch kept walking: ${pct(b.walked_on_during_search_share)} of them changed places during the search.` : ''}`;
+  const both = (k, of, from = high) => `${range(...[from.trees_one_chance ?? from, from].map((s) => s[of][k]), ' to ')} in 100`;
+  const parked = b.stay_put?.setups[0];
+  const moving = parked ? `If people stay where they were at launch, TRACE finds ${both('smart', 'found_end', parked)} and the spiral ${both('expanding_square', 'found_end', parked)}. The test assumes` : 'The test also assumes people stay put, and';
+  $('resLimits').textContent = `No real search has been tested. The simulated people move by the same kind of rules the model learned from. When we changed those rules so people linger on steep ground, TRACE found ${both('smart', 'old_walkers')} and the spiral ${both('expanding_square', 'old_walkers')}. ${moving} a camera that spots ${pct(FLIGHT.seeOpen)} of them in the open and ${pct(FLIGHT.seeTrees)} under trees. Around Bear Lake, the model keeps long-missing hikers closer in than the simulation does.`;
   $('resDrone').hidden = !low;
 
   let shown = 0;
   const minutes = b.minutes;
-  const chart = () => drawChart(minutes, views[shown].score.curves);
+  const chart = () => {
+    drawChart($('chart'), minutes, views[shown].score.curves);
+    if (long) drawChart($('chartLong'), long.minutes, (shown ? long.setups[0] : long.setups[0].trees_one_chance).curves);
+  };
   const details = () => {
     const v = views[shown];
     chart();
@@ -80,7 +97,7 @@ export function showResults(b) {
   $('resWhy').textContent = `We also flew our route planner without the trained model, using a simple map based only on distance. ${views.map(({ title, score: { found_end: f } }) => {
     const [spiral, planner, trace] = ['expanding_square', 'smart_rings', 'smart'].map((k) => whole(f[k]));
     return `${title ? `${title}, the` : 'The'} spiral finds ${spiral} in 100, the planner alone ${planner}, and the planner with the model ${trace}.`;
-  }).join(' ')} The model's part depends on our walking rules. With people who linger on steep ground, it changes the count by ${views.map(({ score: { old_walkers: f } }) => whole(f.smart) - whole(f.smart_rings)).filter((v, i, a) => a.indexOf(v) === i).join(' to ')}.`;
+  }).join(' ')} The model's part depends on our walking rules. With people who linger on steep ground, it changes the count by ${views.map(({ score: { old_walkers: f } }) => whole(f.smart) - whole(f.smart_rings)).filter((v, i, a) => a.indexOf(v) === i).join(' to ')}.${b.stay_put ? ` TRACE also moves its map on as time passes. Without that, it finds ${both('smart_fixed_map', 'found_end')}.` : ''}`;
 
   const cell = (get, k) => `${range(...[low ?? high, high].map((s) => get(s)[k]))}%`;
   $('resTableNote').hidden = !low;
@@ -130,8 +147,7 @@ function table(el, head, rows) {
   }
 }
 
-function drawChart(minutes, curves) {
-  const box = $('chart');
+function drawChart(box, minutes, curves) {
   const w = box.clientWidth;
   const h = box.clientHeight;
   if (!w) return;
@@ -143,7 +159,8 @@ function drawChart(minutes, curves) {
   const y = (v) => h - m.b - (v / top) * (h - m.t - m.b);
   const path = (a) => a.map((v, i) => `${i ? 'L' : 'M'}${x(minutes[i]).toFixed(1)} ${y(v).toFixed(1)}`).join('');
   const levels = Array.from({ length: Math.round(top * 5) + 1 }, (_, i) => i / 5);
-  const ticks = Array.from({ length: Math.floor(end / 60) + 1 }, (_, i) => i * 60);
+  const step = end <= 360 ? 60 : w < 600 ? 360 : 180;
+  const ticks = Array.from({ length: Math.floor(end / step) + 1 }, (_, i) => i * step);
   // Names sit at the line ends, nudged apart when the lines finish close together.
   const ends = METHODS.map((q) => ({ q, n: whole(curves[q.key].at(-1)), y: y(curves[q.key].at(-1)) })).sort((a, b) => a.y - b.y);
   for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 20);
@@ -153,9 +170,9 @@ function drawChart(minutes, curves) {
     ${ticks.map((t) => `<text x="${x(t)}" y="${h - 20}" text-anchor="${t ? 'middle' : 'start'}">${!t ? 'Launch' : w < 600 ? `${t / 60} h` : count(t / 60, 'hour')}</text>`).join('')}
     ${[...METHODS].reverse().map((q) => `<path d="${path(curves[q.key])}" fill="none" ${q.stroke} stroke-linejoin="round"/>`).join('')}
     ${ends.map((e) => `<text class="end" x="${w - m.r + 10}" y="${e.y + 5}">${e.n} ${name(e.q)}</text>`).join('')}
-    <line id="cross" y1="${m.t}" y2="${h - m.b}" stroke="#fff" visibility="hidden"/></svg><div class="tip" hidden></div>`;
+    <line class="cross" y1="${m.t}" y2="${h - m.b}" stroke="#fff" visibility="hidden"/></svg><div class="tip" hidden></div>`;
   const tip = box.querySelector('.tip');
-  const cross = box.querySelector('#cross');
+  const cross = box.querySelector('.cross');
   box.onpointermove = (e) => {
     const t = Math.round(Math.max(0, Math.min(end, ((e.clientX - box.getBoundingClientRect().left - m.l) / (w - m.l - m.r)) * end)));
     const i = minutes.findIndex((v) => v >= t);

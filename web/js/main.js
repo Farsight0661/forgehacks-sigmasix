@@ -36,6 +36,8 @@ const state = {
 
 const RIVALS = { lawn: { name: 'Lawnmower grid', short: 'grid' }, square: { name: 'Standard spiral', short: 'spiral' } };
 const rivalKey = () => (state.plan?.[state.rival] ? state.rival : 'lawn');
+/** This plan's chances for the person Compare draws, who never moves. Plan's own chances let them walk on. */
+const parked = (plan) => ({ ...plan, ...plan.parked });
 const rival = () => state.plan[rivalKey()];
 
 let scene = null;
@@ -247,7 +249,7 @@ function showDone() {
     li.onpointerenter = () => showOnly(i);
     li.onpointerleave = () => showOnly(state.only);
   });
-  $('source').textContent = state.plan.source === 'sample' ? 'Sample plan from the simple preview model in this page, not the trained one.' : `Planned with the trained model. The chances are right only if its map is right.${smart.byMinuteLow ? ` ${RANGE}` : ''}`;
+  $('source').textContent = state.plan.source === 'sample' ? 'Sample plan from the simple preview model in this page, not the trained one.' : `Planned with the trained model. The chances are right only if its map is right.${smart.parked ? ' They allow for the person walking on during the search.' : ''}${smart.byMinuteLow ? ` ${RANGE}` : ''}`;
   $('doneTitle').focus({ preventScroll: true });
 }
 
@@ -321,14 +323,14 @@ function drawCurve() {
   const end = finish();
   $('scrub').max = end;
   const line = (p, curve) => Array.from({ length: 121 }, (_, i) => `${((i / 120) * w).toFixed(1)} ${(h - 14 - shareAt(p, (end * i) / 120, curve) * (h - 20)).toFixed(1)}`).join('L');
-  const { smart } = state.plan;
   const compare = state.view === 'compare';
+  const smart = compare ? parked(state.plan.smart) : state.plan.smart;
   const step = [5, 10, 15, 30, 60].find((s) => (end / s) * 62 < w) ?? 60;
   svg.innerHTML = `
     <path d="M0 ${h - 14}L${line(smart, smart.byMinuteLow)}L${w} ${h - 14}Z" fill="#7fe9d6" opacity=".28"/>
     <path d="M${line(smart)}" fill="none" stroke="#7fe9d6" stroke-width="2"/>
     ${smart.byMinuteLow ? `<path d="M${line(smart, smart.byMinuteLow)}" fill="none" stroke="#7fe9d6" stroke-width="1"/>` : ''}
-    ${compare ? `<path d="M${line(rival())}" fill="none" stroke="#a9b6b8" stroke-width="2" stroke-dasharray="5 4"/>` : state.plan.smart.routes.flatMap((r) => r.swaps).map((s) => `<rect x="${(s.from / end) * w}" y="${h - 14}" width="${Math.max(3, ((s.to - s.from) / end) * w)}" height="4" fill="#ffd23f"/>`).join('')}
+    ${compare ? `<path d="M${line(parked(rival()))}" fill="none" stroke="#a9b6b8" stroke-width="2" stroke-dasharray="5 4"/>` : state.plan.smart.routes.flatMap((r) => r.swaps).map((s) => `<rect x="${(s.from / end) * w}" y="${h - 14}" width="${Math.max(3, ((s.to - s.from) / end) * w)}" height="4" fill="#ffd23f"/>`).join('')}
     ${Array.from({ length: Math.floor(end / step) + 1 }, (_, i) => i * step).filter((m) => m && (m / end) * w < w - 24).map((m) => `<text x="${(m / end) * w}" y="${h - 1}" fill="#b4c0c1" font-size="11.5" text-anchor="middle">${m}</text>`).join('')}`;
 }
 
@@ -431,12 +433,13 @@ function showRival() {
   // With few people found by both, the time between them is mostly chance, so leave it out.
   const speed = b < 10 ? '' : Math.abs(lead) < 1 ? ' (about equally fast)' : ` (${lead > 0 ? 'TRACE' : `the ${short}`} typically ${Math.round(Math.abs(lead))} min sooner)`;
   $('assume').textContent = `Of 100 simulated people here, only TRACE finds ${a}, only the ${short} finds ${o}, both find ${b}${speed}, and neither finds ${100 - a - b - o}.`;
-  const { smart, horizon } = state.plan;
+  const { horizon } = state.plan;
+  const [smart, second] = [state.plan.smart, rival()].map(parked);
   if (smart.byMinuteLow) {
-    const [low, lowOther] = [smart, rival()].map((p) => Math.round(shareAt(p, horizon, p.byMinuteLow) * 100));
+    const [low, lowOther] = [smart, second].map((p) => Math.round(shareAt(p, horizon, p.byMinuteLow) * 100));
     const gap = low - lowOther;
     const lows = Math.abs(gap) < 2 ? 'they are about level' : `${gap > 0 ? 'TRACE' : `the ${short}`} finds ${Math.abs(gap)} more`;
-    $('assume').textContent = `Of 100 simulated people here, TRACE finds ${rangeAt(smart, horizon).slice(0, -1)}, the ${short} ${rangeAt(rival(), horizon).slice(0, -1)}. This replay shows the high number. At the low number, ${lows}.`;
+    $('assume').textContent = `Of 100 simulated people ${smart.parked ? 'who stay put ' : ''}here, TRACE finds ${rangeAt(smart, horizon).slice(0, -1)}, the ${short} ${rangeAt(second, horizon).slice(0, -1)}. This replay shows the high number. At the low number, ${lows}.`;
   }
   $('sideB').querySelector('h2').textContent = RIVALS[key].name;
   $('rivals').hidden = !state.plan.square || !state.plan.lawn;
@@ -687,7 +690,8 @@ state.hero = saved ?? planLocally(terrain, { lastSeen: terrain.last_seen, home: 
 }
 state.heat = state.hero.heat;
 preview();
-fetch('data/benchmark.json').then((r) => r.json()).then(showResults).catch((e) => { console.warn(e); $('resTitle').textContent = 'No test results yet'; });
+const results = (name) => fetch(`data/${name}.json`).then((r) => r.json());
+results('benchmark').then(async (b) => showResults(b, b.stay_put && await results('benchmark_12h'))).catch((e) => { console.warn(e); $('resTitle').textContent = 'No test results yet'; });
 go();
 
 addEventListener('resize', () => { scene?.resize(); load(); if (state.view === 'home') drawHome(); });

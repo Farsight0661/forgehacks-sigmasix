@@ -32,6 +32,7 @@ because browsers block pages opened that way from loading the map data.
 | `data/terrain.json` | Bear Lake elevation, trails and lakes. Remake with `python web/tools/export_terrain.py` |
 | `data/plan.json` | One saved plan from the trained model, from `scripts/plan_search.py` |
 | `data/plans/` | More saved plans from the trained model. Remake with `python web/tools/export_plans.py` |
+| `data/benchmark_12h.json` | The same test with a 12-hour search. Read only when `benchmark.json` has `stay_put` |
 | `data/forest.json` | Where the woods are, so replays miss people under trees. Remake with `python web/tools/export_forest.py` |
 | `data/benchmark.json` | Results of the 360 simulated searches with 10,800 simulated people, from `scripts/run_benchmark.py` |
 
