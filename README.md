@@ -9,8 +9,9 @@ over hills, and fits in one battery.
 
 How it works:
 
-1. **Map**: download real elevation (USGS 3DEP) and trails, roads, water,
-   buildings and forest (OpenStreetMap), and combine them into one grid.
+1. **Map**: download real elevation (USGS 3DEP) and trails, roads, water
+   and buildings (OpenStreetMap) and tree cover (ESA WorldCover 2021 satellite map),
+   and combine them into one grid.
 2. **Predict**: a model we trained turns the grid, the last-seen point, the type
    of person and the hours missing into a heat map of where they probably are.
 3. **Plan**: fly to the hot spots first. After each battery with nothing found,
@@ -21,6 +22,9 @@ How it works:
 Several drones can share one search: ask for 2 to 6 and they split the heat map.
 
 ## Does it work?
+
+> **The numbers below are being replaced.** They used guessed camera settings and a tree
+> map that missed many trees. Please don't quote them. New ones are on the way.
 
 We planned **360 simulated searches** in three parks the model had never seen,
 and scored each on 30 simulated people (10,800 in all). Every method had the same
