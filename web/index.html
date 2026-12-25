@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TRACE drone search planner</title>
+<meta name="claude:search" content="TRACE, a drone search and rescue planner. Click where a lost person was last seen on a 3D map of Bear Lake, set how long they have been missing, and it draws a likelihood map and plans drone flights. It plays the plan beside a lawnmower sweep and charts simulated searches. Dark terrain with neon orange elevation contours.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cg fill='none' stroke='%23ff5f1f' stroke-width='5'%3E%3Ccircle cx='24' cy='24' r='20'/%3E%3Ccircle cx='25' cy='24' r='10'/%3E%3C/g%3E%3C/svg%3E">
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="css/trace.css">
+</head>
+<body data-view="home">
+
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="mark" viewBox="0 0 48 48"><g fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round">
+    <path d="M23 3.5c8-1.6 14 2 18.5 8.5 4.5 7 4.5 15.5.500 22.5-4 6.5-11.5 10.5-20 10-8.5-.5-15-5-17.5-12.5C2 24.5 4 17 9 11.5 13 7 17 4.7 23 3.5Z"/>
+    <path d="M25 12c5-.8 8.5 1.5 10.5 5.5 2 4.5 1 10-2.5 13.5-3.5 3.3-9 4.5-13.5 2.5-4.3-2-6.5-6-5.8-10.5C14.5 17 19 13 25 12Z"/></g>
+    <circle cx="26" cy="22.5" r="3.8" fill="currentColor"/></symbol>
+  <symbol id="quad" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 7l10 10M17 7 7 17"/><circle cx="5.5" cy="5.5" r="3.3"/><circle cx="18.5" cy="5.5" r="3.3"/><circle cx="5.5" cy="18.5" r="3.3"/><circle cx="18.5" cy="18.5" r="3.3"/></g><rect x="9.3" y="9.3" width="5.4" height="5.4" rx="1.2" fill="currentColor"/></symbol>
+</svg>
+
+<header class="bar">
+  <a class="brand" href="#home" aria-label="TRACE drone search planner, home"><svg aria-hidden="true"><use href="#mark"/></svg><b>TRACE</b><span>Drone search planner</span></a>
+  <span id="chip">Sample<i> data</i></span>
+  <nav aria-label="Screens">
+    <a href="#plan">Plan</a><a href="#compare">Compare</a><a href="#results">Results</a>
+  </nav>
+</header>
+
+<div id="stage" class="stage">
+  <canvas id="map" tabindex="0" aria-label="3D map of Bear Lake. Drag to turn, scroll to zoom, click to set a point. Coordinates can also be typed in the panel."></canvas>
+  <div id="pins" class="pins" aria-hidden="true"></div>
+  <p id="noweb" class="noweb" hidden>This browser can't draw the 3D map. Try Chrome or Edge with hardware acceleration turned on.</p>
+  <div id="busy" class="busy" role="status" hidden><svg aria-hidden="true"><use href="#quad"/></svg><span></span></div>
+</div>
+<div id="loading" class="loading" role="status">Loading the Bear Lake map</div>
+
+<main>
+<!-- Landing page -->
+<section id="v-home" class="view home">
+  <div class="hero">
+    <div class="pitch">
+      <h1>Drone search that starts where people are likeliest to be</h1>
+      <p>TRACE predicts where a lost hiker has gone, then plans the drone flights that check those places first.</p>
+      <p class="acts"><a class="go" href="#plan">Plan a search</a><a class="quiet" href="#compare">Watch it race a grid sweep</a></p>
+    </div>
+    <p class="live" id="heroNote">Live preview: 3 drones, hiker missing 3 hours, Bear Lake, Colorado</p>
+  </div>
+
+  <div class="band paper">
+    <div class="wrap">
+      <h2>Every hour missing, the search area grows</h2>
+      <p class="lede">The map glows where the person is likely to be. People follow trails, drift along streams and avoid steep ground, so the area spreads unevenly. A plain grid ignores all of that.</p>
+      <div class="spread" id="spread"></div>
+      <p class="small">Sample model, hiker last seen near Bear Lake. The area holds 90% of the likelihood.</p>
+    </div>
+  </div>
+
+  <div class="band">
+    <div class="wrap">
+      <h2>Same drone, same battery, very different first half hour</h2>
+      <div class="pair" id="pair"></div>
+      <p class="small">Both flights 30 minutes after launch. Grey ground has been searched. Sample plan, simulated search.</p>
+    </div>
+  </div>
+
+  <div class="band how">
+    <div class="wrap">
+      <h2>From last seen to in the air</h2>
+      <ol>
+        <li><svg viewBox="0 0 120 80" aria-hidden="true"><g class="c"><path d="M8 62C22 30 46 14 70 18s38 22 42 46"/><path d="M26 66c8-22 24-34 42-31s26 16 29 32"/><path d="M44 68c4-12 12-19 23-17s15 9 16 18"/></g><circle cx="64" cy="58" r="6" class="p"/></svg>
+          <h3>Mark the last place seen</h3><p>Add who is missing and for how long. That is all a search lead has to type.</p></li>
+        <li><svg viewBox="0 0 120 80" aria-hidden="true"><g class="h"><rect x="12" y="44" width="16" height="16" opacity=".25"/><rect x="30" y="44" width="16" height="16" opacity=".5"/><rect x="48" y="44" width="16" height="16"/><rect x="66" y="44" width="16" height="16" opacity=".75"/><rect x="30" y="26" width="16" height="16" opacity=".25"/><rect x="48" y="26" width="16" height="16" opacity=".7"/><rect x="66" y="26" width="16" height="16"/><rect x="84" y="26" width="16" height="16" opacity=".6"/><rect x="66" y="8" width="16" height="16" opacity=".45"/><rect x="84" y="8" width="16" height="16" opacity=".85"/></g></svg>
+          <h3>A trained model scores the ground</h3><p>TRACE's own model learns from thousands of simulated lost hikers on real terrain, then rates every square of the map.</p></li>
+        <li><svg viewBox="0 0 120 80" aria-hidden="true"><path class="r" d="M14 66 34 48l18 8 16-22 18 4 18-24"/><use href="#quad" x="88" y="0" width="30" height="30"/></svg>
+          <h3>Drones fly the likeliest ground first</h3><p>Each route stays 100 metres above the slopes, returns for battery swaps and saves as a mission file for QGroundControl.</p></li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="band blaze">
+    <div class="wrap split">
+      <div><h2>The same planner can inspect power lines and roads</h2>
+        <p>Swap the likelihood map for a corridor and TRACE plans a flight along it, terrain clearance and battery swaps included. The picture shows Bear Lake Road.</p></div>
+      <canvas id="corridor" class="flat" role="img" aria-label="Contour map with Bear Lake Road highlighted as an inspection route"></canvas>
+    </div>
+  </div>
+
+  <footer class="band">
+    <div class="wrap foot">
+      <p class="brandline"><svg aria-hidden="true"><use href="#mark"/></svg><b>TRACE</b> Terrain Rescue And Coverage Engine</p>
+      <p>A ForgeHacks December 2026 project. Every lost person here is simulated. TRACE has not been used in a real rescue.</p>
+      <p id="credit"></p>
+    </div>
+  </footer>
+</section>
+
+<!-- Mission planner -->
+<section id="v-plan" class="view plan" hidden>
+  <aside class="panel">
+    <form id="form" novalidate>
+      <h1>Plan a drone search</h1>
+      <fieldset><legend>Last place seen</legend>
+        <div class="coords"><label for="lat">Latitude<input id="lat" inputmode="decimal" autocomplete="off"></label><label for="lon">Longitude<input id="lon" inputmode="decimal" autocomplete="off"></label></div>
+        <p class="hint"><span id="where" role="status">Click the map to move it.</span> <button type="button" class="text" id="moveHome" aria-pressed="false">Move launch point</button></p>
+      </fieldset>
+      <fieldset><legend>Who is missing</legend>
+        <div class="seg" id="who">
+          <label><input type="radio" name="subject" value="hiker" checked><span>Hiker</span></label><label><input type="radio" name="subject" value="child"><span>Child</span></label><label><input type="radio" name="subject" value="elderly"><span>Elderly</span></label>
+        </div></fieldset>
+      <div class="field"><label for="hours">Time missing</label><output id="hoursOut" for="hours"></output>
+        <input type="range" id="hours" min="0.5" max="12" step="0.5" value="3"><p class="hint" id="areaOut"></p></div>
+      <div class="field two">
+        <fieldset><legend>Drones</legend><div class="seg" id="fleet">
+          <label><input type="radio" name="drones" value="1"><span>1</span></label><label><input type="radio" name="drones" value="2" checked><span>2</span></label><label><input type="radio" name="drones" value="3"><span>3</span></label><label><input type="radio" name="drones" value="4"><span>4</span></label></div></fieldset>
+        <label class="num" for="battery">Battery, minutes<input id="battery" type="number" min="10" max="60" step="1" value="25"></label>
+      </div>
+      <p class="problem" id="problem" role="alert" hidden></p>
+      <button class="go" id="planBtn" type="submit">Plan drone flights</button>
+    </form>
+
+    <div id="done" hidden>
+      <h1 id="doneTitle" tabindex="-1"></h1>
+      <p class="recap"><span id="recap"></span> <button type="button" class="text" id="change">Change</button></p>
+      <dl class="facts" id="facts"></dl>
+      <h2>Drones</h2>
+      <ul class="fleet" id="fleetList"></ul>
+      <a class="go" href="#compare">Compare with a grid sweep</a>
+      <button type="button" class="quiet" id="exportBtn">Save mission files</button>
+      <p class="hint source" id="source"></p>
+    </div>
+  </aside>
+
+  <div class="tools" role="group" aria-label="Map layers and view">
+    <button type="button" data-layer="heat" aria-pressed="true">Likelihood</button><button type="button" data-layer="paths" aria-pressed="true">Flights</button><button type="button" data-layer="trails" aria-pressed="true">Trails</button><button type="button" data-layer="contours" aria-pressed="true">Contours</button><button type="button" id="tilt">Top view</button>
+  </div>
+  <div class="legend" aria-label="Map key">
+    <span class="ramp"><i></i>Likelihood, low to high</span><span><i class="k-line"></i>Elevation, 40 m</span><span><i class="k-trail"></i>Trail or road</span><span><i class="k-seen"></i>Searched</span><span><i class="k-path"></i>Flown</span><span><i class="k-ahead"></i>Still to fly</span>
+  </div>
+</section>
+
+<!-- Side by side -->
+<section id="v-compare" class="view compare" hidden>
+  <h1 class="sr">Compare the TRACE plan with a grid sweep</h1>
+  <div class="side a" id="sideA"><h2>TRACE plan</h2><p class="clock"></p><p class="state"></p></div>
+  <div class="side b" id="sideB"><h2>Lawnmower grid</h2><p class="clock"></p><p class="state"></p></div>
+  <p class="verdict" id="verdict" role="status"></p>
+</section>
+
+<!-- Playback, shared by Plan and Compare -->
+<div id="player" class="player" hidden>
+  <button type="button" id="play" aria-label="Play"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M5 3l12 7-12 7z"/><path class="i-pause" d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button>
+  <div class="now"><b id="nowT">0 min</b><span id="nowP"></span></div>
+  <div class="track"><svg id="curve" aria-hidden="true"></svg><input type="range" id="scrub" min="0" max="100" step="0.1" value="0" aria-label="Minutes since launch"></div>
+  <label class="speed" for="speed">Speed<select id="speed"><option value="0.5">30×</option><option value="1">60×</option><option value="2">120×</option><option value="5">300×</option></select></label>
+  <button type="button" class="quiet" id="again" hidden>New lost person</button>
+</div>
+
+<!-- Batch results -->
+<section id="v-results" class="view results" hidden>
+  <div class="wrap">
+    <p class="tag" id="resTag"></p>
+    <h1 id="resTitle"></h1>
+    <div class="nums" id="resNums"></div>
+    <figure><figcaption><h2>Share of lost people found, by minutes since launch</h2><p id="resKey" class="key"><span><i class="s1"></i>TRACE plan</span><span><i class="s2"></i>Lawnmower grid</span></p></figcaption>
+      <div class="chart" id="chart"></div></figure>
+    <figure id="groupFig"><figcaption><h2>Median minutes to find someone, by hours missing</h2></figcaption><div id="groups"></div></figure>
+    <div class="cols">
+      <div><h2>How the test works</h2><p id="resNotes"></p></div>
+      <div><h2>What it does not prove</h2><p>Both planners assume a camera that never misses someone it flies over. Trees, weather and darkness make real searches slower for both. Real rescue data would be the next test.</p></div>
+    </div>
+    <details><summary>Show the numbers as a table</summary><div class="scroll"><table id="resTable"></table></div></details>
+  </div>
+</section>
+</main>
+
+<dialog id="files" aria-labelledby="filesT"><form method="dialog"><h2 id="filesT">Save mission files</h2><p>One file for each battery. Open it in QGroundControl with Plan, then Open.</p><ul id="fileList"></ul><p class="hint" id="fileNote" role="status"></p><button class="quiet" value="close">Close</button></form></dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
