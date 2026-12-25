@@ -1,8 +1,8 @@
 // The rough in-browser stand-in for the Python back end.
 //
 // It lets the page work with no server running. Everything it makes is labelled
-// as sample output on screen. When the Python server answers, or web/data/plan.json
-// exists, the page uses those results and not these.
+// as sample output on screen. When the Python server answers, or the request is the one
+// saved in web/data/plan.json, the page uses those results and not these.
 //
 // Coordinates everywhere: metres east (x) and south (y) of the map's north-west corner.
 
@@ -417,21 +417,27 @@ export function drawPerson(heat, rnd) {
   let u = rnd();
   let i = 0;
   while (i < heat.p.length - 1 && (u -= heat.p[i]) > 0) i++;
-  return { cell: i, x: ((i % heat.cols) + 0.15 + rnd() * 0.7) * heat.step, y: (Math.floor(i / heat.cols) + 0.15 + rnd() * 0.7) * heat.step };
+  return { cell: i, x: ((i % heat.cols) + 0.15 + rnd() * 0.7) * heat.step, y: (Math.floor(i / heat.cols) + 0.15 + rnd() * 0.7) * heat.step, luck: 1 - rnd() };
 }
 
 /**
  * The opening example for the side-by-side: a typical one, not the most flattering.
- * Out of 1,000 random people it takes the one whose two find times are both closest to
- * the medians. Near misses are skipped when that costs little, since they look confusing.
+ * Of 4,000 random people it looks at those either flight finds, and takes the one whose
+ * two find times are closest to the medians. When the other flight misses most of them,
+ * the example is someone it misses. Near misses are skipped when that costs little,
+ * since they look confusing.
  */
-export function typicalPerson(plan, rnd) {
-  const everyone = Array.from({ length: 1000 }, () => drawPerson(plan.heat, rnd))
-    .map((who) => ({ who, a: foundAt(plan.smart, who), b: foundAt(plan.lawn, who) }));
-  const median = (key) => everyone.map((q) => q[key] ?? Infinity).sort((x, y) => x - y)[500];
-  const [ma, mb] = [median('a'), median('b')].map((m, i) => (Number.isFinite(m) ? m : [plan.smart, plan.lawn][i].end));
-  const off = (q) => Math.hypot((q.a - ma) / ma, (q.b - mb) / mb);
-  const all = everyone.filter((q) => q.a != null && q.b != null).sort((x, y) => off(x) - off(y));
+export function typicalPerson(plan, other, rnd) {
+  const everyone = Array.from({ length: 4000 }, () => drawPerson(plan.heat, rnd))
+    .map((who) => ({ who, a: foundAt(plan.smart, who), b: foundAt(other, who) }))
+    .filter((q) => q.a != null || q.b != null);
+  if (!everyone.length) return drawPerson(plan.heat, rnd);
+  const median = (key) => everyone.map((q) => q[key] ?? Infinity).sort((x, y) => x - y)[everyone.length >> 1];
+  const [ma, mb] = [median('a'), median('b')];
+  const gap = (t, m) => (Number.isFinite(m) ? (t - m) / m : 0);
+  const off = (q) => Math.hypot(gap(q.a, ma), gap(q.b, mb));
+  const fits = (t, m) => (t != null) === Number.isFinite(m);
+  const all = everyone.filter((q) => fits(q.a, ma) && fits(q.b, mb)).sort((x, y) => off(x) - off(y));
   const missed = (route, who, until) => {
     let least = Infinity;
     const q = route.points;
@@ -443,7 +449,7 @@ export function typicalPerson(plan, rnd) {
     }
     return least;
   };
-  const clear = (q, m) => [[plan.smart, q.a], [plan.lawn, q.b]].every(([p, t]) => p.routes.every((r) => missed(r, q.who, t) > m));
+  const clear = (q, m) => [[plan.smart, q.a], [other, q.b]].every(([p, t]) => p.routes.every((r) => missed(r, q.who, t ?? Infinity) > m));
   for (const metres of [180, 150, 120]) {
     const fit = all.find((q) => clear(q, metres));
     if (fit && off(fit) < 0.12) return { ...fit.who, close: true };
@@ -452,7 +458,48 @@ export function typicalPerson(plan, rnd) {
   return drawPerson(plan.heat, rnd);
 }
 
-export const foundAt = (plan, person) => (plan.seen[person.cell] < 9999 ? plan.seen[person.cell] : null);
+/** Every minute a drone gets a fresh look at a spot: again only after a minute out of view. */
+function looksAt(plan, { x, y }) {
+  const times = [];
+  for (const { points } of plan.routes) {
+    let last = -Infinity;
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1];
+      const b = points[i];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = dx * dx + dy * dy;
+      if (!len) continue;
+      // The stretch of this leg within camera reach of the spot.
+      const mid = ((x - a.x) * dx + (y - a.y) * dy) / len;
+      const off = (FLIGHT.swath / 2) ** 2 - (a.x + mid * dx - x) ** 2 - (a.y + mid * dy - y) ** 2;
+      if (off < 0) continue;
+      const half = Math.sqrt(off / len);
+      const from = Math.max(0, mid - half);
+      const to = Math.min(1, mid + half);
+      if (from > to) continue;
+      const t = a.t + (b.t - a.t) * from;
+      if (t - last > 1) times.push(t);
+      last = a.t + (b.t - a.t) * to;
+    }
+  }
+  return times.sort((p, q) => p - q);
+}
+
+const answers = new WeakMap(); // plan, then person, to the minute found
+
+/** The minute a plan finds a person, or null. Real plans can fly over someone and miss them. */
+export function foundAt(plan, person) {
+  if (!plan.spotChance) return plan.seen[person.cell] < 9999 ? plan.seen[person.cell] : null;
+  if (!answers.has(plan)) answers.set(plan, new WeakMap());
+  const known = answers.get(plan);
+  if (!known.has(person)) {
+    // The same luck for every plan, as in scripts/run_benchmark.py.
+    const misses = Math.floor(Math.log(person.luck) / Math.log(1 - plan.spotChance(person.x, person.y)));
+    known.set(person, looksAt(plan, person)[misses] ?? null);
+  }
+  return known.get(person);
+}
 
 /** The whole preview pipeline for one request. */
 export function planLocally(terrain, request) {

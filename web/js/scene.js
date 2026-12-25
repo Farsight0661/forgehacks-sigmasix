@@ -47,7 +47,8 @@ const terrainFragment = `
     col = mix(col, heat, a);
     col = mix(col, col + vec3(.052,.056,.058), flown);
 
-    vec4 m = texture2D(marks, vUv);
+    // Same detail level at any sharpness, or trail dots thin out on dense screens.
+    vec4 m = texture2D(marks, vUv, log2(sharp));
     vec3 lake = vec3(.018,.055,.105);
     col = mix(col, lake, smoothstep(.35,.65,m.r));
     col = mix(col, vec3(.13,.27,.42), m.b * .55 * (1. - a) * (1. - m.r));

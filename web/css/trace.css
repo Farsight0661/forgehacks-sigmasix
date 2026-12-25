@@ -46,6 +46,7 @@ h1[tabindex]:focus { outline: 0; }
 .brand span { padding: 5px 0 0 12px; border-left: 1.5px solid var(--edge); color: var(--soft); font-weight: 600; line-height: 1; }
 #chip { margin-left: auto; padding: 5px 10px 2px; border-radius: 4px; background: #ffd23f; color: #1c1500; font-size: 14px; font-weight: 700; }
 .bar nav { display: flex; height: 100%; }
+#chip[hidden] + nav { margin-left: auto; }
 .bar nav a { display: flex; align-items: center; padding: 4px 18px 0; text-decoration: none; font-weight: 600; color: var(--soft); }
 .bar nav a:hover { color: #fff; }
 .bar nav a[aria-current] { color: #fff; box-shadow: inset 0 -4px 0 var(--neon); }
@@ -100,9 +101,8 @@ body:not([data-view=home]) .open, [data-view=home] nav a[href="#plan"] { display
 .paper .small { color: #435053; }
 .flat { width: 100%; display: block; border-radius: 6px; }
 .spread, .pair { margin-top: 40px; display: grid; gap: 24px; grid-template-columns: repeat(3, 1fr); }
-.pair { grid-template-columns: 1fr 1fr; }
 .spread .flat { aspect-ratio: 1; }
-.pair .flat { aspect-ratio: 1.35; }
+.pair .flat { aspect-ratio: 1; }
 .spread p, .pair p { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 12px; font-weight: 600; }
 .spread b { font-size: 26px; font-weight: 800; }
 .pair b { font-size: clamp(30px, 3.6vw, 48px); font-weight: 900; line-height: 1; }
@@ -239,9 +239,16 @@ body:not([data-done]) .legend .after { display: none; }
 .state { font-size: 17px; font-weight: 600; color: var(--soft); }
 .side[data-found] { background: #ffe14a; color: #14110a; }
 .side[data-found] .state { color: #14110a; font-weight: 800; }
-.verdict { position: fixed; z-index: 9; left: 50%; bottom: 112px; translate: -50% 0; width: max-content; max-width: calc(100vw - 40px); padding: 18px 28px 13px; border-radius: 8px; background: #fff; color: #0b0f10; font-size: clamp(18px, 2vw, 30px); font-weight: 900; line-height: 1.1; text-align: center; }
+.verdict { position: fixed; z-index: 9; left: 50%; bottom: 142px; translate: -50% 0; width: max-content; max-width: calc(100vw - 40px); padding: 18px 28px 13px; border-radius: 8px; background: #fff; color: #0b0f10; font-size: clamp(18px, 2vw, 30px); font-weight: 900; line-height: 1.1; text-align: center; }
 .verdict:empty { display: none; }
 [data-view=compare] .stage::after { content: ''; position: absolute; left: calc(50% - 2px); top: 0; bottom: 0; width: 4px; background: var(--ink); }
+
+.rivals { position: fixed; z-index: 9; right: 16px; top: calc(var(--bar) + 20px); display: flex; border-radius: 6px; overflow: clip; background: var(--ground); box-shadow: 0 0 0 1px var(--edge); }
+.rivals button { min-height: 44px; padding: 4px 14px 0; border: 0; background: none; font-size: 15px; font-weight: 600; color: var(--soft); }
+.rivals button:hover { background: #223033; }
+.rivals button[aria-pressed=true] { background: var(--ink); color: #0b0f10; }
+.rivals :focus-visible { outline-offset: -4px; }
+.assume { position: fixed; z-index: 8; left: 50%; bottom: 100px; translate: -50% 0; width: max-content; padding: 7px 11px 4px; border-radius: 4px; background: #0b0f10e0; font-size: 14px; font-weight: 600; }
 
 /* Results */
 .results { position: relative; padding: calc(var(--bar) + 48px) 24px 80px; }
@@ -254,9 +261,11 @@ body:not([data-done]) .legend .after { display: none; }
 figure { margin-top: 52px; }
 figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; align-items: baseline; }
 .results h2 { font-size: 23px; }
-.key { display: flex; gap: 20px; font-weight: 600; }
+.key span { white-space: nowrap; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 20px; font-weight: 600; }
 .key i { display: inline-block; width: 22px; border-top: 4px solid var(--neon); margin: 0 8px 5px 0; }
-.key .s2 { border-top: 4px dashed #a9b6b8; }
+.key .s2 { border-top: 4px dashed #87969a; }
+.key .s3 { border-top-color: var(--ink); }
 .chart { position: relative; margin-top: 16px; height: 380px; }
 .chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .chart text { fill: var(--soft); font-size: 14px; }
@@ -269,13 +278,15 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap
 .grp div { display: grid; gap: 4px; }
 .grp p { display: flex; align-items: center; gap: 10px; font-weight: 700; line-height: 1; }
 .grp p::before { content: ''; height: 18px; width: calc((100% - 180px) * var(--w)); border-radius: 0 4px 4px 0; background: var(--neon); }
-.grp p + p::before { background: #87969a; }
+.grp p + p::before { background: var(--ink); }
+.grp p + p + p::before { background: #87969a; }
 .grp p span { padding-top: 4px; white-space: nowrap; }
-.cols { margin-top: 56px; display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+.cols { margin-top: 56px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 48px; }
 .cols p { margin-top: 10px; color: var(--soft); max-width: 36em; }
 details { margin-top: 40px; }
 summary { font-weight: 700; cursor: pointer; padding: 10px 0; }
 .scroll { overflow-x: auto; }
+table + table { margin-top: 32px; }
 table { border-collapse: collapse; min-width: 420px; }
 th, td { text-align: right; padding: 8px 20px 5px 0; border-bottom: 1px solid var(--line); }
 th:first-child, td:first-child { text-align: left; }
@@ -335,6 +346,8 @@ dialog .quiet { min-height: 44px; }
   #again { padding-inline: 12px; font-size: 14px; }
   .side { min-width: 0; padding: 10px 12px 6px; top: calc(var(--bar) + 8px); left: 8px !important; }
   .side.b { top: calc(var(--bar) + (100svh - var(--bar) - 84px) * .46 + 8px); }
+  .rivals { flex-direction: column; right: 8px; top: calc(var(--bar) + (100svh - var(--bar) - 84px) * .46 + 8px); } .rivals button { padding-inline: 10px; font-size: 14px; }
+  .assume { left: 8px; right: 8px; translate: none; width: auto; bottom: calc(84px + (100svh - var(--bar) - 84px) * .54 + 8px); padding: 5px 8px 2px; font-size: 12px; line-height: 1.3; }
   .side h2 { font-size: 15px; } .clock { font-size: 30px; margin-top: 2px; } .state { font-size: 14px; }
   .verdict { bottom: 96px; width: calc(100vw - 24px); padding: 12px 14px 8px; }
   [data-view=compare] .stage::after { left: 0; right: 0; width: auto; top: calc(46% - 2px); bottom: auto; height: 4px; }

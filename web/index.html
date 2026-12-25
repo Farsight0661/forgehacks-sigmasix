@@ -45,7 +45,7 @@
       <p>TRACE predicts where a lost hiker has gone and plans flights that check those places first. Save the plan as mission files and load them onto a real drone.</p>
       <p class="acts"><a class="go" href="#plan">Open the planner</a><a class="quiet" href="#compare">Watch it race a grid sweep</a></p>
     </div>
-    <p class="live" id="heroNote">Live preview: 3 drones, hiker missing 3 hours, Bear Lake, Colorado</p>
+    <p class="live" id="heroNote"></p>
   </div>
 
   <div class="band paper">
@@ -61,7 +61,7 @@
     <div class="wrap">
       <h2>Same drone, same battery, very different first half hour</h2>
       <div class="pair" id="pair"></div>
-      <p class="small">Both flights 30 minutes after launch. Grey ground has been searched. Sample plan, simulated search.</p>
+      <p class="small" id="pairNote"></p>
     </div>
   </div>
 
@@ -72,9 +72,9 @@
         <li><svg viewBox="0 0 120 80" aria-hidden="true"><g class="c"><path d="M8 62C22 30 46 14 70 18s38 22 42 46"/><path d="M26 66c8-22 24-34 42-31s26 16 29 32"/><path d="M44 68c4-12 12-19 23-17s15 9 16 18"/></g><circle cx="64" cy="58" r="6" class="p"/></svg>
           <h3>Mark the last place seen</h3><p>Add who is missing and for how long. That is all a search lead has to type.</p></li>
         <li><svg viewBox="0 0 120 80" aria-hidden="true"><g class="h"><rect x="12" y="44" width="16" height="16" opacity=".25"/><rect x="30" y="44" width="16" height="16" opacity=".5"/><rect x="48" y="44" width="16" height="16"/><rect x="66" y="44" width="16" height="16" opacity=".75"/><rect x="30" y="26" width="16" height="16" opacity=".25"/><rect x="48" y="26" width="16" height="16" opacity=".7"/><rect x="66" y="26" width="16" height="16"/><rect x="84" y="26" width="16" height="16" opacity=".6"/><rect x="66" y="8" width="16" height="16" opacity=".45"/><rect x="84" y="8" width="16" height="16" opacity=".85"/></g></svg>
-          <h3>A trained model scores the ground</h3><p>TRACE's own model learns from thousands of simulated lost hikers on real terrain, then rates every square of the map.</p></li>
+          <h3>A trained model scores the ground</h3><p>TRACE's own model learned from simulated lost hikers on real terrain. It rates every square of the map.</p></li>
         <li><svg viewBox="0 0 120 80" aria-hidden="true"><path class="r" d="M14 66 34 48l18 8 16-22 18 4 18-24"/><use href="#quad" x="88" y="0" width="30" height="30"/></svg>
-          <h3>Drones fly the likeliest ground first</h3><p>Each route stays at least 100 metres above the slopes, returns for battery swaps and saves as a file you can load onto a real drone.</p></li>
+          <h3>Drones fly the likeliest ground first</h3><p>Each route aims for 100 metres above the ground and never plans below 60. It returns for battery swaps and saves as a file you can load onto a real drone.</p></li>
       </ol>
     </div>
   </div>
@@ -138,7 +138,7 @@
         <input type="range" id="hours" min="0.5" max="12" step="0.5" value="3"><p class="hint" id="areaOut"></p></div>
       <div class="field two">
         <fieldset><legend>Drones</legend><div class="seg" id="fleet">
-          <label><input type="radio" name="drones" value="1"><span>1</span></label><label><input type="radio" name="drones" value="2" checked><span>2</span></label><label><input type="radio" name="drones" value="3"><span>3</span></label><label><input type="radio" name="drones" value="4"><span>4</span></label></div></fieldset>
+          <label><input type="radio" name="drones" value="1" checked><span>1</span></label><label><input type="radio" name="drones" value="2"><span>2</span></label><label><input type="radio" name="drones" value="3"><span>3</span></label><label><input type="radio" name="drones" value="4"><span>4</span></label></div></fieldset>
         <label class="num" for="battery">Battery, minutes<input id="battery" type="number" min="10" max="60" step="1" value="25"></label>
       </div>
       <button class="go" id="planBtn" type="submit">Plan drone flights</button>
@@ -153,7 +153,7 @@
       <p class="hint">Load these flights onto a real drone with the free QGroundControl app.</p>
       <h2>Drones</h2><p class="hint" id="fleetHint">Pick one to see its route alone</p>
       <ul class="fleet" id="fleetList"></ul>
-      <a class="quiet" href="#compare">Compare with a grid sweep</a>
+      <a class="quiet" href="#compare">Compare with other searches</a>
       <p class="hint source" id="source"></p>
     </div>
   </aside>
@@ -168,9 +168,11 @@
 
 <!-- Side by side -->
 <section id="v-compare" class="view compare" hidden>
-  <h1 class="sr">Compare the TRACE plan with a grid sweep</h1>
+  <h1 class="sr">Compare the TRACE plan with a standard search pattern</h1>
   <div class="side a" id="sideA"><h2>TRACE plan</h2><p class="clock"></p><p class="state"></p></div>
   <div class="side b" id="sideB"><h2>Lawnmower grid</h2><p class="clock"></p><p class="state"></p></div>
+  <div class="rivals" id="rivals" role="group" aria-label="Compare with" hidden><button type="button" data-rival="lawn">Lawnmower grid</button><button type="button" data-rival="square">Expanding square</button></div>
+  <p class="assume" id="assume"></p>
   <p class="verdict" id="verdict"></p><p class="sr" id="said" role="status"></p>
 </section>
 
@@ -189,14 +191,15 @@
     <p class="tag" id="resTag"></p>
     <h1 id="resTitle"></h1>
     <div class="nums" id="resNums"></div>
-    <figure><figcaption><h2>Share of lost people found, by minutes since launch</h2><p id="resKey" class="key"><span><i class="s1"></i>TRACE plan</span><span><i class="s2"></i>Lawnmower grid</span></p></figcaption>
-      <div class="chart" id="chart"></div></figure>
-    <figure id="groupFig"><figcaption><h2>Median minutes to find someone, by hours missing</h2></figcaption><div id="groups"></div></figure>
+    <figure><figcaption><h2>Share of simulated people found, by minutes since launch</h2><p class="key"><span><i class="s1"></i>TRACE</span><span><i class="s3"></i>Expanding square</span><span><i class="s2"></i>Lawnmower grid</span></p></figcaption>
+      <div class="chart" id="chart"></div><p class="small">The flat steps are battery swaps. Every method flies one drone with the same batteries and launch point.</p></figure>
+    <figure><figcaption><h2>Found within 3 hours, by how long they had been missing</h2></figcaption><div id="groups"></div></figure>
     <div class="cols">
-      <div><h2>How the test works</h2><p id="resNotes"></p></div>
-      <div><h2>What it does not prove</h2><p>Both planners assume a camera that never misses someone it flies over. Trees, weather and darkness make real searches slower for both. Real rescue data would be the next test.</p></div>
+      <div><h2>How the test works</h2><p id="resHow"></p></div>
+      <div><h2>Where the lead comes from</h2><p id="resWhy"></p></div>
+      <div><h2>What it does not prove</h2><p id="resLimits"></p></div>
     </div>
-    <details><summary>Show the numbers as a table</summary><div class="scroll"><table id="resTable"></table></div></details>
+    <details><summary>Show the numbers as a table</summary><div class="scroll"><table id="resTable"></table><table id="resMethods"></table></div></details>
   </div>
 </section>
 </main>
@@ -210,7 +213,7 @@
     <li>After each battery swap, open and upload that drone's next file.</li>
   </ol>
   <p class="acts"><button type="button" class="go" id="saveAll" autofocus></button><button class="quiet" value="close">Close</button></p><p class="hint" id="fileNote" role="status"></p>
-  <div class="before"><h3>Before you fly</h3><p>Take off from the launch point on the map, because every height is measured from there. The files are made for QGroundControl and PX4 drones, but not yet tested in the app or on a real drone. Rocky Mountain National Park does not allow drones without its permission.</p></div>
+  <div class="before"><h3>Before you fly</h3><p>Take off from the launch point on the map, because every height is measured from there. The files are made for QGroundControl and PX4 drones, but not yet tested in the app or on a real drone. Near cliffs a route can be more than 200 metres above the ground, and US rules normally cap drones at about 120. Rocky Mountain National Park does not allow drones without its permission.</p></div>
   <h3>Or save one flight</h3><ul id="fileList"></ul></form></dialog>
 
 <script>

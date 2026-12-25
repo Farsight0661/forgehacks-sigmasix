@@ -6,7 +6,6 @@ let live = false;
 
 /** The TRACE server marks the files it serves with an X-Trace-Server header. */
 export const noteServer = (response) => { live = response.headers.has('X-Trace-Server'); };
-export const usingServer = () => live;
 export const setServer = (on) => { live = on; };
 
 export function toLonLat(terrain, x, y) {
@@ -56,6 +55,7 @@ function readHeat(terrain, h) {
 /** A sar-waypoints mission as routes this page can play back. */
 function readMission(terrain, m) {
   const home = fromLonLat(terrain, m.home.lon, m.home.lat);
+  const inAir = (w) => (w.alt_agl_m == null || w.alt_agl_m > 1 ? w.alt_amsl_m : undefined);
   const speed = m.cruise_speed_mps ?? 10;
   return m.drones.map(({ waypoints }) => {
     const points = [{ x: home[0], y: home[1], t: 0 }];
@@ -69,7 +69,7 @@ function readMission(terrain, m) {
         points.push({ x, y, t });
         swaps.push({ from: t, to: t + w.hold_s / 60 });
         points.push({ x, y, t: t + w.hold_s / 60 });
-      } else points.push({ x, y, t: Math.max(t, prev.t) });
+      } else points.push({ x, y, t: Math.max(t, prev.t), z: inAir(w) });
     }
     const last = points[points.length - 1];
     points.push({ x: home[0], y: home[1], t: last.t + Math.hypot(last.x - home[0], last.y - home[1]) / speed / 60 });
@@ -77,16 +77,53 @@ function readMission(terrain, m) {
   });
 }
 
-export function readPlan(terrain, reply, request) {
+/** Turn the planner's reply (docs/API.md) into what the screens use. */
+export function readPlan(terrain, reply) {
+  const q = reply.request;
+  const place = (p) => fromLonLat(terrain, p.lon, p.lat);
+  const request = {
+    lastSeen: place(q.last_seen), home: place(reply.smart.home), subject: q.subject,
+    hours: q.hours_missing, drones: q.drones, battery: q.battery_min,
+  };
   const heat = readHeat(terrain, reply.heatmap);
+  // A pattern that no flight can start still gets a place on screen: a drone that stays home.
+  const [x, y] = request.home;
+  const grounded = assess(heat, [{ points: [{ x, y, t: 0 }, { x, y, t: 0.01 }], swaps: [] }]);
+  const read = (m) => m && {
+    ...assess(heat, readMission(terrain, m)), spotChance: terrain.spotChance,
+    // The planner's own curve allows for people the camera misses. Ours does not.
+    byMinute: Float32Array.from(m.found_by_minute), stats: m.stats, homeHeight: m.home.alt_amsl_m,
+  };
   return {
-    source: 'planner', request, heat, box: searchBox(terrain, heat, request.lastSeen),
-    smart: assess(heat, readMission(terrain, reply.smart)),
-    lawn: assess(heat, readMission(terrain, reply.lawnmower)),
+    source: 'planner', request, heat, box: searchBox(terrain, heat, request.lastSeen), horizon: q.horizon_min,
+    smart: read(reply.smart), lawn: read(reply.lawnmower) ?? grounded, square: read(reply.expanding_square),
   };
 }
 
-export async function requestPlan(terrain, request) {
+/** Lets a pretend person be missed the way the planner assumes: 85% spotted in the open, 50% under trees. */
+export async function loadForest(terrain) {
+  const r = await fetch('data/forest.json');
+  const f = await r.json();
+  const bits = Uint8Array.from(atob(f.forest_bits_b64), (c) => c.charCodeAt(0));
+  const frame = { corners: f.corners, width: f.cols, height: f.rows };
+  terrain.spotChance = (x, y) => {
+    const [c, r2] = fromLonLat(frame, ...toLonLat(terrain, x, y)).map(Math.floor);
+    const i = r2 * f.cols + c;
+    return (bits[i >> 3] >> (7 - (i & 7))) & 1 ? 0.5 : 0.85;
+  };
+}
+
+/** The trained model's saved answer to one request, for when no server is running. */
+export async function savedPlan(terrain) {
+  const r = await fetch('data/plan.json');
+  return r.ok ? readPlan(terrain, await r.json()) : null;
+}
+
+const same = (a, b) => a.subject === b.subject && a.hours === b.hours && a.drones === b.drones && a.battery === b.battery
+  && [[a.lastSeen, b.lastSeen], [a.home, b.home]].every(([p, q]) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 30);
+
+export async function requestPlan(terrain, request, saved) {
+  if (saved && same(request, saved.request)) return saved;
   if (!live) return planLocally(terrain, request);
   const [lon, lat] = toLonLat(terrain, ...request.lastSeen);
   const [hlon, hlat] = toLonLat(terrain, ...request.home);
@@ -99,6 +136,8 @@ export async function requestPlan(terrain, request) {
     }),
     signal: AbortSignal.timeout(60000),
   });
+  const reply = await r.json().catch(() => ({}));
+  if (r.status === 400 && reply.error) throw Object.assign(new Error(reply.error), { refused: true });
   if (!r.ok) throw new Error(`The planner answered with an error (${r.status}).`);
-  return readPlan(terrain, await r.json(), request);
+  return readPlan(terrain, reply);
 }

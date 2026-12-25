@@ -3,7 +3,7 @@ import { drawFlat } from './flat.js';
 import { showResults } from './results.js';
 import { missionFiles, save, zip } from './mission.js';
 import { Pace } from './pace.js';
-import { fromLonLat, noteServer, requestPlan, setServer, toLonLat } from './backend.js';
+import { fromLonLat, loadForest, noteServer, requestPlan, savedPlan, setServer, toLonLat } from './backend.js';
 import { SUBJECTS, areaForShare, drawPerson, droneAt, typicalPerson, foundAt, planLocally, predict, prepareTerrain, random, shareAt } from './model.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,6 +15,8 @@ const NAMED = ['Bear Lake', 'Emerald Lake', 'Bierstadt Lake', 'Mills Lake', 'The
 const answer = await fetch('data/terrain.json');
 noteServer(answer);
 const terrain = prepareTerrain(await answer.json());
+await loadForest(terrain).catch((e) => console.warn('No woods map:', e.message));
+const saved = await savedPlan(terrain).catch((e) => { console.warn('No saved plan:', e.message); return null; });
 const lakes = NAMED.map((name) => {
   const l = terrain.lakes.find((k) => k.name === name);
   const n = l?.ring.length;
@@ -25,8 +27,13 @@ const state = {
   view: '', lastSeen: [...terrain.last_seen], home: [...terrain.home],
   plan: null,        // the newest plan, for Plan and Compare
   hero: null,        // the landing page's own demo plan
+  rival: 'lawn',     // what Compare shows beside TRACE: 'lawn' or 'square'
   person: null, seed: 11, time: 0, playing: false, heat: null,
 };
+
+const RIVALS = { lawn: { name: 'Lawnmower grid', short: 'grid' }, square: { name: 'Expanding square', short: 'square' } };
+const rivalKey = () => (state.plan?.[state.rival] ? state.rival : 'lawn');
+const rival = () => state.plan[rivalKey()];
 
 let scene = null;
 try {
@@ -63,7 +70,7 @@ function preview() {
   $('hours').style.setProperty('--at', `${((r.hours - 0.5) / 11.5) * 100}%`);
   $('hoursOut').textContent = hoursText(r.hours);
   state.heat = predict(terrain, r);
-  $('areaOut').textContent = `90% likely to be within ${areaForShare(state.heat, 0.9).toFixed(1)} km²`;
+  $('areaOut').textContent = `Quick estimate: 90% likely to be within ${areaForShare(state.heat, 0.9).toFixed(1)} km²`;
   if (state.view === 'plan' && !state.plan) scene?.setHeat(state.heat, r.lastSeen);
 }
 
@@ -149,7 +156,7 @@ async function plan(e) {
     scene?.setHeat(state.heat, r.lastSeen, { sweep: !still.matches });
     await wait(700);
     say(r.drones > 1 ? `Planning ${r.drones} flights` : 'Planning the flight');
-    const [answer] = await Promise.all([requestPlan(terrain, r), wait(700)]);
+    const [answer] = await Promise.all([requestPlan(terrain, r, saved), wait(700)]);
     use(answer);
     state.borrowed = false;
     showDone();
@@ -157,7 +164,8 @@ async function plan(e) {
     if (phone.matches) scrollTo({ top: 0, behavior: 'smooth' });
   } catch (err) {
     console.warn(err);
-    problem('The planner did not answer. Check that the TRACE server is still running, then try again.', {
+    if (err.refused) problem(`The planner can't plan this: ${err.message}.`);
+    else problem('The planner did not answer. Check that the TRACE server is still running, then try again.', {
       label: 'Use the preview planner instead', run: () => { setServer(false); plan(); },
     });
   } finally {
@@ -174,7 +182,7 @@ function use(answer) {
   $('chip').hidden = answer.source !== 'sample';
   state.time = still.matches ? 20 : 0;
   state.only = null;
-  state.person = typicalPerson(answer, random(2026));
+  state.person = typicalPerson(answer, rival(), random(2026));
   state.typical = true;
   load();
 }
@@ -183,10 +191,10 @@ function newPerson() {
   state.typical = false;
   const p = state.plan;
   const rnd = random(state.seed++);
-  // Any draw is allowed, including ones the grid finds first. Only people neither flight reaches are redrawn.
+  // Any draw is allowed, including ones the other flight finds first. Only people neither flight finds are redrawn.
   for (let k = 0; k < 40; k++) {
     state.person = drawPerson(p.heat, rnd);
-    if (foundAt(p.smart, state.person) != null || foundAt(p.lawn, state.person) != null) break;
+    if (foundAt(p.smart, state.person) != null || foundAt(rival(), state.person) != null) break;
   }
 }
 
@@ -197,11 +205,17 @@ function showDone() {
   $('done').hidden = false;
   $('doneTitle').textContent = r.drones > 1 ? `${r.drones} drone flights ready` : 'Drone flight ready';
   $('recap').textContent = `${SUBJECTS[r.subject].label}, missing ${hoursText(r.hours)}.`;
-  const facts = [
+  const real = smart.stats;
+  const facts = real ? [
+    ['Chance found in 30 min', `${Math.round(shareAt(smart, 30) * 100)}%`],
+    [`Chance found in ${hoursText(state.plan.horizon / 60)}`, `${Math.round(shareAt(smart, state.plan.horizon) * 100)}%`],
+    ['Batteries used', real.batteries],
+    ['Height above ground', `${Math.round(real.min_clearance_m)}–${Math.round(real.max_height_above_ground_m)} m`],
+  ] : [
     ['Likelihood checked in 30 min', `${Math.round(shareAt(smart, 30) * 100)}%`],
     ['Whole box searched in', `${Math.round(smart.end)} min`],
     ['Search box area', `${(((box.x1 - box.x0) * (box.y1 - box.y0)) / 1e6).toFixed(1)} km²`],
-    ['Above the ground', '100 m'],
+    ['Height above ground', 'About 100 m'],
   ];
   $('facts').replaceChildren(...facts.map(([k, v]) => {
     const d = document.createElement('div');
@@ -215,7 +229,7 @@ function showDone() {
     li.onpointerenter = () => showOnly(i);
     li.onpointerleave = () => showOnly(state.only);
   });
-  $('source').textContent = state.plan.source === 'sample' ? 'Sample plan from the preview model in this page.' : 'Planned by the TRACE server.';
+  $('source').textContent = state.plan.source === 'sample' ? 'Sample plan from the simple preview model in this page, not the trained one.' : 'Planned with the trained model. The chances are right only if its map is right.';
   $('doneTitle').focus({ preventScroll: true });
 }
 
@@ -270,8 +284,8 @@ function play(on) {
   $('play').toggleAttribute('data-on', on);
   $('play').setAttribute('aria-label', on ? 'Pause' : 'Play');
 }
-const finish = () => (state.view === 'compare' ? Math.min(compareEnd() + 6, Math.max(state.plan.smart.end, state.plan.lawn.end)) : state.plan.smart.end);
-const compareEnd = () => Math.max(foundAt(state.plan.smart, state.person) ?? state.plan.smart.end, foundAt(state.plan.lawn, state.person) ?? state.plan.lawn.end);
+const finish = () => (state.view === 'compare' ? Math.min(compareEnd() + 6, Math.max(state.plan.smart.end, rival().end)) : state.plan.smart.end);
+const compareEnd = () => Math.max(foundAt(state.plan.smart, state.person) ?? state.plan.smart.end, foundAt(rival(), state.person) ?? rival().end);
 
 $('play').onclick = () => {
   if (!state.playing && state.time >= finish() - 0.01) state.time = 0;
@@ -294,7 +308,7 @@ function drawCurve() {
   svg.innerHTML = `
     <path d="M0 ${h - 14}L${line(state.plan.smart)}L${w} ${h - 14}Z" fill="#7fe9d6" opacity=".28"/>
     <path d="M${line(state.plan.smart)}" fill="none" stroke="#7fe9d6" stroke-width="2"/>
-    ${compare ? `<path d="M${line(state.plan.lawn)}" fill="none" stroke="#a9b6b8" stroke-width="2" stroke-dasharray="5 4"/>` : state.plan.smart.routes.flatMap((r) => r.swaps).map((s) => `<rect x="${(s.from / end) * w}" y="${h - 14}" width="${Math.max(3, ((s.to - s.from) / end) * w)}" height="4" fill="#ffd23f"/>`).join('')}
+    ${compare ? `<path d="M${line(rival())}" fill="none" stroke="#a9b6b8" stroke-width="2" stroke-dasharray="5 4"/>` : state.plan.smart.routes.flatMap((r) => r.swaps).map((s) => `<rect x="${(s.from / end) * w}" y="${h - 14}" width="${Math.max(3, ((s.to - s.from) / end) * w)}" height="4" fill="#ffd23f"/>`).join('')}
     ${Array.from({ length: Math.floor(end / step) + 1 }, (_, i) => i * step).filter((m) => m && (m / end) * w < w - 24).map((m) => `<text x="${(m / end) * w}" y="${h - 1}" fill="#b4c0c1" font-size="11.5" text-anchor="middle">${m}</text>`).join('')}`;
 }
 
@@ -306,7 +320,7 @@ function readouts() {
     $('scrub').setAttribute('aria-valuetext', `${Math.floor(t)} minutes`);
   }
   if (state.view === 'plan' && state.plan) {
-    $('nowP').textContent = `${Math.round(shareAt(state.plan.smart, t) * 100)}% chance found by now`;
+    $('nowP').textContent = `${Math.round(shareAt(state.plan.smart, t) * 100)}% ${state.plan.smart.stats ? 'chance found by now' : 'of likelihood checked'}`;
     [...$('fleetList').children].forEach((li, i) => {
       const at = droneAt(state.plan.smart.routes[i], t, state.plan.request.battery);
       li.querySelector('small').textContent = at.state === 'flying' ? `Battery ${Math.round(at.battery * 100)}%` : at.state === 'swapping' ? 'Swapping battery' : 'Landed';
@@ -316,7 +330,8 @@ function readouts() {
   if (state.view === 'compare' && state.plan) {
     $('nowP').textContent = !state.typical ? 'Random person' : state.person.close ? 'Typical example' : 'Near-typical example';
     const a = foundAt(state.plan.smart, state.person);
-    const b = foundAt(state.plan.lawn, state.person);
+    const b = foundAt(rival(), state.person);
+    const { short } = RIVALS[rivalKey()];
     const show = (el, found, plan) => {
       const hit = found != null && t >= found;
       const over = !hit && t >= plan.end;
@@ -325,15 +340,15 @@ function readouts() {
       el.querySelector('.state').textContent = hit ? 'Person found' : over ? 'Search ended, not found' : 'Still searching';
     };
     show($('sideA'), a, state.plan.smart);
-    show($('sideB'), b, state.plan.lawn);
+    show($('sideB'), b, rival());
     const first = Math.min(a ?? Infinity, b ?? Infinity);
     let text = '';
     if (t >= first) {
       const both = a != null && b != null && t >= Math.max(a, b);
       const gap = Math.floor(b) - Math.floor(a);
-      if (both) text = gap > 0 ? `TRACE found them ${gap} min sooner` : gap < 0 ? `The grid found them ${-gap} min sooner this time` : 'Both found them in the same minute';
-      else text = a === first ? `TRACE found them first. Grid still searching, ${Math.floor(t) - Math.floor(a)} min behind` : `The grid found them first this time. TRACE still searching, ${Math.floor(t) - Math.floor(b)} min behind`;
-      if (t >= compareEnd() && !both) text = a === first ? 'Only TRACE found them' : 'Only the grid found them';
+      if (both) text = gap > 0 ? `TRACE found them ${gap} min sooner` : gap < 0 ? `The ${short} found them ${-gap} min sooner this time` : 'Both found them in the same minute';
+      else text = a === first ? `TRACE found them first. The ${short} is still searching, ${Math.floor(t) - Math.floor(a)} min behind` : `The ${short} found them first this time. TRACE is still searching, ${Math.floor(t) - Math.floor(b)} min behind`;
+      if (t >= compareEnd() && !both) text = a === first ? 'Only TRACE found them' : `Only the ${short} found them`;
     }
     if ($('verdict').textContent !== text) $('verdict').textContent = text;
     const spoken = text.split('. ')[0]; // screen readers hear each change once, not every minute
@@ -366,23 +381,44 @@ function load() {
     scene.setPlan(0, state.plan?.smart ?? null);
     scene.views[0].only = state.plan ? state.only : null;
     scene.setHeat(state.plan?.heat ?? state.heat, state.plan?.request.lastSeen ?? state.lastSeen);
-    scene.setBox(state.plan?.box ?? null);
+    scene.setBox(state.plan?.smart.stats ? null : state.plan?.box ?? null);
   }
   if (v === 'compare') {
     scene.setHeat(state.plan.heat, state.plan.request.lastSeen);
     // Drawn on the ground here, so a line that misses someone looks like a miss.
     scene.setPlan(0, state.plan.smart, { alt: 22 });
-    scene.setPlan(1, state.plan.lawn, { alt: 22 });
+    scene.setPlan(1, rival(), { alt: 22 });
     scene.views[0].only = null;
     const tall = phone.matches;
     scene.views[0].rect = tall ? [0, 0, 1, 0.46] : [0, 0, 0.5, 1];
     scene.views[1].rect = tall ? [0, 0.46, 1, 0.54] : [0.5, 0, 0.5, 1];
     for (const k of scene.views) Object.assign(k, { droneSize: tall ? 34 : 48, next: 5, sparse: false });
-    scene.setBox(state.plan.box);
+    scene.setBox(state.plan.smart.stats ? null : state.plan.box);
   }
   $('player').hidden = !(state.plan && (v === 'plan' || v === 'compare'));
   $('again').hidden = v !== 'compare';
+  if (state.plan) showRival();
   drawCurve();
+}
+
+/** Say which search pattern is on the right, and offer the other when there is one. */
+function showRival() {
+  const key = rivalKey();
+  $('assume').textContent = `Simulated person, found by at least one flight. ${state.plan.smart.spotChance ? 'Each pass misses 15% of people in the open and half of those under trees.' : 'This preview assumes the camera never misses.'}`;
+  $('sideB').querySelector('h2').textContent = RIVALS[key].name;
+  $('rivals').hidden = !state.plan.square || !state.plan.lawn;
+  for (const b of $('rivals').children) b.setAttribute('aria-pressed', b.dataset.rival === key);
+}
+for (const b of $('rivals').children) {
+  b.onclick = () => {
+    state.rival = b.dataset.rival;
+    state.person = typicalPerson(state.plan, rival(), random(2026));
+    state.typical = true;
+    state.time = still.matches ? compareEnd() + 1 : 0;
+    load();
+    aim(0.8);
+    play(!still.matches);
+  };
 }
 
 function clearSecond() {
@@ -392,17 +428,25 @@ function clearSecond() {
   }
 }
 
+/** The rectangle that holds every flight in these plans, with some margin. */
+function flown(plans) {
+  const points = plans.flatMap((p) => p.routes.flatMap((r) => r.points));
+  const [xs, ys] = [points.map((q) => q.x), points.map((q) => q.y)];
+  const edge = 400;
+  return { x0: Math.min(...xs) - edge, x1: Math.max(...xs) + edge, y0: Math.min(...ys) - edge, y1: Math.max(...ys) + edge };
+}
+
 function aim(seconds) {
   if (!scene) return;
   const [x, y] = state.plan?.request.lastSeen ?? state.lastSeen;
   if (still.matches) seconds = 0;
-  const box = state.plan?.box;
+  const box = state.plan?.smart.stats ? flown(state.view === 'compare' ? [state.plan.smart, rival()] : [state.plan.smart]) : state.plan?.box;
   const size = box ? Math.max(box.x1 - box.x0, box.y1 - box.y0) : 4600;
   const cx = box ? (box.x0 + box.x1) / 2 : x;
   const cy = box ? (box.y0 + box.y1) / 2 : y;
   if (state.view === 'home') scene.look({ x: x - 250, y: y - 100, distance: phone.matches ? 7600 : 5600, tilt: 1.02, heading: 0.55, seconds, shift: phone.matches ? [0, -0.2] : [0.19, 0.03] });
   if (state.view === 'plan') scene.look({ x: cx, y: cy, distance: Math.min(13500, size * (phone.matches ? 2.3 : 2.0) * Math.max(1, 1.25 / landscape())), tilt: 0.62, heading: 0.25, seconds, shift: phone.matches ? [0, 0] : [180 / scene.w, -0.03] });
-  if (state.view === 'compare') scene.look({ x: cx, y: cy, distance: Math.min(14500, size * (phone.matches ? 2.2 : 2.3)), tilt: 0.16, heading: 0, seconds, shift: [0, phone.matches ? 0 : -0.01] });
+  if (state.view === 'compare') scene.look({ x: cx, y: cy, distance: Math.min(14500, size * (phone.matches ? 2.2 : 2.3)), tilt: 0.16, heading: 0, seconds, shift: [0, phone.matches ? 0.07 : -0.01] });
 }
 
 function go(name = location.hash.slice(1)) {
@@ -419,7 +463,7 @@ function go(name = location.hash.slice(1)) {
   document.title = { home: 'TRACE drone search planner', plan: 'Plan a search, TRACE', compare: 'Compare, TRACE', results: 'Results, TRACE' }[want];
   scrollTo(0, 0);
   if (want === 'compare' && !state.plan) {
-    use(planLocally(terrain, read()));
+    use(saved ?? planLocally(terrain, read()));
     state.borrowed = true; // made for this screen only, so the planner still opens on its form
   }
   if (want === 'plan' && state.borrowed) clearPlan();
@@ -515,7 +559,7 @@ function drawPins() {
     const launch = Math.hypot(r.home[0] - r.lastSeen[0], r.home[1] - r.lastSeen[1]);
     if (!home && !side && launch > 60) add('home', 'pin-tag pin-home', 'Launch', r.home);
     if (side) {
-      const f = foundAt(i ? state.plan.lawn : state.plan.smart, state.person);
+      const f = foundAt(i ? rival() : state.plan.smart, state.person);
       const hit = f != null && state.time >= f;
       add('person', `pin-tag pin-person${hit ? ' found' : ''}`, hit ? 'Found' : 'Lost person', [state.person.x, state.person.y]);
     }
@@ -526,7 +570,7 @@ function drawPins() {
         if (at.state === 'flying' && (v.only == null || v.only === k)) add(`drone${k}`, 'pin-drone', home ? `Drone ${k + 1}` : `Drone ${k + 1}, ${Math.round(at.battery * 100)}%`, [at.x, at.y], 100);
       });
     }
-    if (!home && plan) add('box', 'pin-box', 'Search box', [plan.box.x0 + 60, plan.box.y1 - 60]);
+    if (!home && plan && !plan.smart.stats) add('box', 'pin-box', 'Search box', [plan.box.x0 + 60, plan.box.y1 - 60]);
     for (const l of lakes) {
       const p = scene.project(v, l.x, l.y);
       const w = l.name.length * 7.5;
@@ -558,37 +602,41 @@ function drawHome() {
     requestAnimationFrame(() => drawFlat(c, terrain, { centre, span: 6400, heat, points: [{ at: terrain.last_seen }] }));
     return d;
   }));
-  const p = planLocally(terrain, { ...base, hours: 3 });
-  const box = p.box;
-  $('pair').replaceChildren(...[['TRACE plan', p.smart], ['Lawnmower grid', p.lawn]].map(([name, plan]) => {
+  const p = state.hero;
+  const { lastSeen } = p.request;
+  $('pair').replaceChildren(...[['TRACE', p.smart], ['Expanding square', p.square], ['Lawnmower grid', p.lawn]].filter(([, plan]) => plan).map(([name, plan]) => {
     const d = document.createElement('div');
     const c = Object.assign(document.createElement('canvas'), { className: 'flat' });
-    const share = Math.round(shareAt(plan, 30) * 100);
     c.setAttribute('role', 'img');
     c.setAttribute('aria-label', `${name} after 30 minutes`);
     const t = document.createElement('p');
-    t.append(Object.assign(document.createElement('span'), { textContent: `${name}: likelihood already checked` }), Object.assign(document.createElement('b'), { textContent: `${share}%` }));
+    t.append(Object.assign(document.createElement('span'), { textContent: name }), Object.assign(document.createElement('b'), { textContent: `${Math.round(shareAt(plan, 30) * 100)}%` }));
     d.append(c, t);
-    requestAnimationFrame(() => drawFlat(c, terrain, {
-      centre: [(box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2], span: (box.x1 - box.x0) * 1.42, heat: p.heat, seen: plan.seen, time: 30, routes: plan.routes, minor: 0.3, points: [{ at: terrain.last_seen }],
-    }));
+    requestAnimationFrame(() => drawFlat(c, terrain, { centre: lastSeen, span: 6400, heat: p.heat, seen: plan.seen, time: 30, routes: plan.routes, minor: 0.3, points: [{ at: lastSeen }] }));
     return d;
   }));
+  $('pairNote').textContent = p.smart.stats
+    ? 'Chance of having found the person 30 minutes after launch, if the trained model\'s map is right. Grey ground has been searched. One drone, simulated search.'
+    : 'Share of the likelihood checked 30 minutes after launch. Grey ground has been searched. Sample plan, simulated search.';
   requestAnimationFrame(() => drawFlat($('corridor'), terrain, { centre: [5900, 3500], span: 5000, corridor: terrain.roads, minor: 0.4 }));
 }
 
 /* ---------- start ---------- */
 
 showPoint();
-state.hero = planLocally(terrain, { lastSeen: terrain.last_seen, home: terrain.home, subject: 'hiker', hours: 3, drones: 3, battery: 25 });
-state.heat = state.hero.heat;
+state.hero = saved ?? planLocally(terrain, { lastSeen: terrain.last_seen, home: terrain.home, subject: 'hiker', hours: 3, drones: 1, battery: 25 });
+{
+  const { subject, hours, drones } = state.hero.request;
+  $('heroNote').textContent = `${saved ? 'Planned by the trained model' : 'Sample plan'}: ${drones} drone${drones > 1 ? 's' : ''}, ${SUBJECTS[subject].label.toLowerCase()} missing ${hoursText(hours)}, Bear Lake, Colorado`;
+  $('chip').hidden = !!saved;
+}
 preview();
 fetch('data/benchmark.json').then((r) => r.json()).then(showResults).catch((e) => { console.warn(e); $('resTitle').textContent = 'No test results yet'; });
 go();
 
 addEventListener('resize', () => { scene?.resize(); load(); if (state.view === 'home') drawHome(); });
 
-let heroTime = 9;
+let heroTime = saved ? 40 : 9;
 let then = performance.now();
 let rested = 0;
 let drew = false;
@@ -616,11 +664,14 @@ function advance(dt) {
   readouts();
   if (!scene || state.view === 'results' || (state.view === 'home' && scrollY > innerHeight)) return false;
   if (state.view === 'home') {
-    if (!still.matches) heroTime = heroTime > 75 ? 4 : heroTime + dt * 0.55;
+    const { smart, request } = state.hero;
+    // Hurry through battery swaps, so there is nearly always a drone in the air.
+    const flying = smart.routes.some((r) => droneAt(r, heroTime, request.battery).state === 'flying');
+    if (!still.matches) heroTime = heroTime > Math.min(120, smart.end - 2) ? 4 : heroTime + dt * (flying ? 0.55 : 6);
     scene.views[0].time = heroTime;
   } else if (state.plan) {
     scene.views.forEach((v, i) => {
-      const f = state.view === 'compare' ? foundAt(i ? state.plan.lawn : state.plan.smart, state.person) : null;
+      const f = state.view === 'compare' ? foundAt(i ? rival() : state.plan.smart, state.person) : null;
       v.time = f != null ? Math.min(f, state.time) : state.time;
     });
   } else scene.views[0].time = 0;
