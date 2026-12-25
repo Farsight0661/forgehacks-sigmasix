@@ -27,7 +27,7 @@ export function showResults(b) {
   $('resHow').textContent = `We placed simulated lost people in ${b.parks.length} parks the model had never seen and searched for them with each method. An expanding square is a standard pattern that spirals out from the last place seen. The lawnmower grid sweeps the whole map. Of the searches TRACE or the square solved, the square was first in ${pct(b.slower_share_vs_expanding_square)}.`;
   $('resWhy').textContent = `Mostly from the route planner. Give the same planner a simple map based only on distance and it finds ${pct(end.smart_rings)}. The trained model lifts that to ${pct(end.smart)}.`;
   const other = b.different_behaviour;
-  $('resLimits').textContent = `No real search has been tested. The model learned from the same kind of simulated walking it is tested on. With people who behave differently, TRACE found ${pct(other.smart.found_end)} and the square ${pct(other.expanding_square.found_end)}. The test assumes people stay put, and a camera that spots 85% of them in the open and 50% under trees on each pass.`;
+  $('resLimits').textContent = `No real search has been tested. The model learned from the same kind of simulated walking it is tested on. With people who behave differently, TRACE found ${pct(other.smart.found_end)} and the square ${pct(other.expanding_square.found_end)}. The test assumes people stay put, and a camera that spots 85% of them in the open and 50% under trees on each pass. Around Bear Lake, the model keeps long-missing hikers closer in than the simulation does.`;
 
   new ResizeObserver(() => drawChart(b)).observe($('chart'));
 

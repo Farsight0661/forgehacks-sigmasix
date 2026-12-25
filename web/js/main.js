@@ -78,7 +78,7 @@ async function preview() {
   const half = areaForHalf(state.heat);
   const size = half && `${half.toFixed(1)} km²`;
   $('areaOut').textContent = half == null ? 'They may have left this map. More than half of simulated people like this do.'
-    : trained ? `Half of simulated people like this end up within ${size}.`
+    : trained ? `The trained model expects half of people like this within about ${size}.`
     : `Quick estimate: half of people like this end up within ${size}.${usingServer() || shelfSize() < 2 ? '' : ' Plans from the trained model are saved here for the starting point, 1 drone, and 1, 3 or 6 hours.'}`;
   showGuess();
   if (state.view === 'plan' && !state.plan) scene?.setHeat(state.heat, r.lastSeen);
@@ -627,24 +627,23 @@ function drawPins() {
 /* ---------- landing page pictures ---------- */
 
 let homeDrawn = 0;
-const HOURS = [1, 3, 6];
+const MISSING = [['hiker', 'Hiker'], ['child', 'Child'], ['elderly', 'Elderly person']];
 async function drawHome() {
   if (homeDrawn === innerWidth) return;
   homeDrawn = innerWidth;
-  const base = { lastSeen: terrain.last_seen, home: terrain.home, subject: 'hiker', drones: 1, battery: 25 };
-  const maps = await Promise.all(HOURS.map((hours) => savedPlan(terrain, { ...base, hours })));
+  const base = { lastSeen: terrain.last_seen, home: terrain.home, hours: 3, drones: 1, battery: 25 };
+  const maps = await Promise.all(MISSING.map(([subject]) => savedPlan(terrain, { ...base, subject })));
   const trained = maps.every(Boolean);
   const centre = [terrain.last_seen[0] - 100, terrain.last_seen[1] + 150];
-  $('spreadNote').textContent = trained ? 'Half of simulated hikers end up within this area. From the trained model, last seen near Bear Lake.' : 'Half of hikers end up within this area. Quick estimate from the simple preview model, last seen near Bear Lake.';
-  $('spread').replaceChildren(...HOURS.map((hours, k) => {
-    const heat = trained ? maps[k].heat : predict(terrain, { ...base, hours });
+  $('spreadNote').textContent = trained ? 'From the trained model, 3 hours after each was last seen near Bear Lake.' : 'Quick estimate from the simple preview model, 3 hours after each was last seen near Bear Lake.';
+  $('spread').replaceChildren(...MISSING.map(([subject, name], k) => {
+    const heat = trained ? maps[k].heat : predict(terrain, { ...base, subject });
     const d = document.createElement('div');
     const c = Object.assign(document.createElement('canvas'), { className: 'flat' });
     c.setAttribute('role', 'img');
-    c.setAttribute('aria-label', `Likelihood map ${hoursText(hours)} after the person was last seen`);
+    c.setAttribute('aria-label', `${name}: likelihood map 3 hours after they were last seen`);
     const p = document.createElement('p');
-    const half = areaForHalf(heat);
-    p.append(hoursText(hours), Object.assign(document.createElement('b'), { textContent: half == null ? 'May have left this map' : `${half.toFixed(1)} km²` }));
+    p.append(Object.assign(document.createElement('b'), { textContent: name }));
     d.append(c, p);
     requestAnimationFrame(() => drawFlat(c, terrain, { centre, span: 6400, heat, points: [{ at: terrain.last_seen }] }));
     return d;
