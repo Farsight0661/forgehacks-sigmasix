@@ -12,8 +12,8 @@ python scripts/serve.py
 ```
 
 Then go to http://localhost:8000. This runs the trained planner behind the page.
-Without it (`python -m http.server 8000 --directory web`) the page still works: the
-opening case is a saved plan from the trained model, and any other case comes from a
+Without it (`python -m http.server 8000 --directory web`) the page still works: a
+few cases are saved plans from the trained model, and any other case comes from a
 simple preview model and is labelled as sample. Double-clicking `index.html` will not work,
 because browsers block pages opened that way from loading the map data.
 
@@ -31,6 +31,7 @@ because browsers block pages opened that way from loading the map data.
 | `js/results.js` | Results page, from `data/benchmark.json` |
 | `data/terrain.json` | Bear Lake elevation, trails and lakes. Remake with `python web/tools/export_terrain.py` |
 | `data/plan.json` | One saved plan from the trained model, from `scripts/plan_search.py` |
+| `data/plans/` | More saved plans from the trained model. Remake with `python web/tools/export_plans.py` |
 | `data/forest.json` | Where the woods are, so replays miss people under trees. Remake with `python web/tools/export_forest.py` |
 | `data/benchmark.json` | Results of the 10,800 simulated searches, from `scripts/run_benchmark.py` |
 

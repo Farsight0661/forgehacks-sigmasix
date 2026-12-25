@@ -43,7 +43,7 @@
     <div class="pitch">
       <h1>Drone search that starts where people are likeliest to be</h1>
       <p>TRACE predicts where a lost hiker has gone and plans flights that check those places first. Save the plan as mission files and load them onto a real drone.</p>
-      <p class="acts"><a class="go" href="#plan">Open the planner</a><a class="quiet" href="#compare">Watch it race a grid sweep</a></p>
+      <p class="acts"><a class="go" href="#plan">Open the planner</a><a class="quiet" href="#compare">Watch it race a standard search</a></p>
     </div>
     <p class="live" id="heroNote"></p>
   </div>
@@ -158,11 +158,12 @@
     </div>
   </aside>
 
+  <p class="guess" id="guess" hidden>Quick estimate</p>
   <div class="tools" role="group" aria-label="Map layers and view">
     <button type="button" data-layer="heat" aria-pressed="true">Likelihood</button><button type="button" data-layer="paths" aria-pressed="true">Flights</button><button type="button" data-layer="trails" aria-pressed="true">Trails</button><button type="button" data-layer="contours" aria-pressed="true">Contours</button><button type="button" id="tilt">Top view</button>
   </div>
   <div class="legend" aria-label="Map key">
-    <span class="ramp"><i></i>Likelihood, low to high</span><span><i class="k-line"></i>Elevation, 40 m</span><span><i class="k-trail"></i>Trail</span><span><i class="k-road"></i>Road</span><span class="after"><i class="k-seen"></i>Searched</span><span class="after"><i class="k-path"></i>Flown, this battery</span><span class="after"><i class="k-ahead"></i>Next 10 min</span>
+    <span class="ramp"><i></i>Likelihood, brightest holds half</span><span><i class="k-line"></i>Elevation, 40 m</span><span><i class="k-trail"></i>Trail</span><span><i class="k-road"></i>Road</span><span class="after"><i class="k-seen"></i>Searched</span><span class="after"><i class="k-path"></i>Flown, this battery</span><span class="after"><i class="k-ahead"></i>Next 10 min</span>
   </div>
 </section>
 
@@ -171,7 +172,7 @@
   <h1 class="sr">Compare the TRACE plan with a standard search pattern</h1>
   <div class="side a" id="sideA"><h2>TRACE plan</h2><p class="clock"></p><p class="state"></p></div>
   <div class="side b" id="sideB"><h2>Lawnmower grid</h2><p class="clock"></p><p class="state"></p></div>
-  <div class="rivals" id="rivals" role="group" aria-label="Compare with" hidden><button type="button" data-rival="lawn">Lawnmower grid</button><button type="button" data-rival="square">Expanding square</button></div>
+  <div class="rivals" id="rivals" role="group" aria-label="Compare with" hidden><button type="button" data-rival="square">Expanding square</button><button type="button" data-rival="lawn">Lawnmower grid</button></div>
   <p class="assume" id="assume"></p>
   <p class="verdict" id="verdict"></p><p class="sr" id="said" role="status"></p>
 </section>

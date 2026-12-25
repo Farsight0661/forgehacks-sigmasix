@@ -1,5 +1,7 @@
 // Small flat maps for the landing page, drawn on a 2D canvas from the same data.
 
+import { glow } from './model.js';
+
 const cache = new Map();
 
 /** Contour lines at one height, as a list of short segments (marching squares). */
@@ -30,7 +32,7 @@ function contour(g, level) {
 
 const RAMP = [[18, 74, 82], [16, 128, 132], [58, 190, 180], [150, 240, 222]];
 
-export function drawFlat(canvas, terrain, { centre, span, heat, share, seen, time = 0, routes, points = [], ink = '#ff5f1f', minor = 0.45, ground = '#101719', path = '#fff', corridor }) {
+export function drawFlat(canvas, terrain, { centre, span, heat, seen, time = 0, routes, points = [], ink = '#ff5f1f', minor = 0.45, ground = '#101719', path = '#fff', corridor }) {
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
   const dpr = Math.min(devicePixelRatio, 2);
@@ -48,13 +50,13 @@ export function drawFlat(canvas, terrain, { centre, span, heat, share, seen, tim
     const img = new OffscreenCanvas(heat.cols, heat.rows);
     const ig = img.getContext('2d');
     const data = ig.createImageData(heat.cols, heat.rows);
-    const top = share ?? Float32Array.from(heat.p).sort()[Math.floor(heat.p.length * 0.9985)];
+    const light = glow(heat);
     for (let i = 0; i < heat.p.length; i++) {
-      const v = Math.min(1, heat.p[i] / top) ** 0.55;
+      const v = light[i];
       const done = seen && seen[i] <= time;
       const k = Math.min(2, Math.floor(v * 3));
       const c = RAMP[k].map((a, j) => a + (RAMP[k + 1][j] - a) * (v * 3 - k));
-      data.data.set(done ? [140, 152, 154, 70] : [...c, Math.min(1, v * 5) * (90 + v * 165)], i * 4);
+      data.data.set(done ? [140, 152, 154, 70] : [...c, Math.min(1, v * 1.8) * (90 + v * 165)], i * 4);
     }
     ig.putImageData(data, 0, 0);
     g.imageSmoothingQuality = 'high';

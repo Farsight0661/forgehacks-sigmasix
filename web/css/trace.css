@@ -188,6 +188,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 #exportBtn { margin-top: 14px; }
 .source { margin-top: 14px; }
 
+.guess { position: fixed; z-index: 9; left: 376px; top: calc(var(--bar) + 16px); padding: 9px 13px 6px; border-radius: 5px; background: var(--ink); color: #0b0f10; font-size: 15px; font-weight: 700; }
 .tools { position: fixed; z-index: 9; right: 16px; top: calc(var(--bar) + 16px); display: flex; border-radius: 6px; overflow: clip; box-shadow: 0 0 0 1px var(--edge); background: var(--ground); }
 .tools button { min-height: 44px; padding: 4px 14px 0; border: 0; border-left: 1px solid var(--line); background: none; font-size: 15px; font-weight: 600; color: var(--soft); }
 .tools button:first-child { border: 0; }
@@ -339,6 +340,7 @@ dialog .quiet { min-height: 44px; }
   .tools { top: calc(var(--bar) + 8px); right: 8px; z-index: 2; }
   .tools button { padding-inline: 9px; font-size: 14px; }
   .tools [data-layer=contours], .tools [data-layer=trails] { display: none; }
+  .guess { position: absolute; left: 8px; top: calc(var(--bar) + 8px); font-size: 13px; }
   .legend { display: none; }
   .player, [data-view=compare] .player { left: 0; height: 84px; padding: 0 12px; gap: 12px; }
   .now { width: 84px; } .now b { font-size: 20px; } .now span { font-size: 13px; }

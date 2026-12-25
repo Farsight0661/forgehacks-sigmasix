@@ -6,6 +6,7 @@ let live = false;
 
 /** The TRACE server marks the files it serves with an X-Trace-Server header. */
 export const noteServer = (response) => { live = response.headers.has('X-Trace-Server'); };
+export const usingServer = () => live;
 export const setServer = (on) => { live = on; };
 
 export function toLonLat(terrain, x, y) {
@@ -113,17 +114,39 @@ export async function loadForest(terrain) {
   };
 }
 
-/** The trained model's saved answer to one request, for when no server is running. */
-export async function savedPlan(terrain) {
-  const r = await fetch('data/plan.json');
-  return r.ok ? readPlan(terrain, await r.json()) : null;
+/* The trained model's saved answers, listed in data/plans/index.json, for when no server is running. */
+let shelf = [];
+
+export async function openShelf(terrain) {
+  const r = await fetch('data/plans/index.json');
+  shelf = (await r.json()).map(({ file, request: q }) => ({
+    file, subject: q.subject, hours: q.hours_missing, drones: q.drones, battery: q.battery_min,
+    lastSeen: fromLonLat(terrain, q.last_seen.lon, q.last_seen.lat), home: fromLonLat(terrain, q.home.lon, q.home.lat),
+  }));
 }
 
-const same = (a, b) => a.subject === b.subject && a.hours === b.hours && a.drones === b.drones && a.battery === b.battery
-  && [[a.lastSeen, b.lastSeen], [a.home, b.home]].every(([p, q]) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 30);
+export const shelfSize = () => shelf.length;
 
-export async function requestPlan(terrain, request, saved) {
-  if (saved && same(request, saved.request)) return saved;
+const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 30;
+
+/** The saved plan for exactly this request, or null. */
+export async function savedPlan(terrain, request) {
+  const hit = shelf.find((s) => ['subject', 'hours', 'drones', 'battery'].every((k) => s[k] === request[k])
+    && near(s.lastSeen, request.lastSeen) && near(s.home, request.home));
+  if (!hit) return null;
+  hit.plan ??= fetch(hit.file).then((r) => r.json()).then((reply) => readPlan(terrain, reply));
+  try {
+    return await hit.plan;
+  } catch (e) {
+    hit.plan = null; // so the next try loads it again
+    console.warn('No saved plan:', e.message);
+    return null;
+  }
+}
+
+export async function requestPlan(terrain, request) {
+  const saved = await savedPlan(terrain, request);
+  if (saved) return saved;
   if (!live) return planLocally(terrain, request);
   const [lon, lat] = toLonLat(terrain, ...request.lastSeen);
   const [hlon, hlat] = toLonLat(terrain, ...request.home);

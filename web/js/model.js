@@ -421,41 +421,50 @@ export function drawPerson(heat, rnd) {
 }
 
 /**
- * The opening example for the side-by-side: a typical one, not the most flattering.
- * Of 4,000 random people it looks at those either flight finds, and takes the one whose
- * two find times are closest to the medians. When the other flight misses most of them,
- * the example is someone it misses. Near misses are skipped when that costs little,
- * since they look confusing.
+ * The opening example for the side-by-side, and the odds to show beside it.
+ *
+ * The odds come from 4,000 random people. When TRACE is often the only one to find
+ * someone, the example is one of those; otherwise it is someone both find. Either way it
+ * is the person nearest that group's median times, and not one right beside the start.
  */
-export function typicalPerson(plan, other, rnd) {
+export function pickExample(plan, other, rnd) {
   const everyone = Array.from({ length: 4000 }, () => drawPerson(plan.heat, rnd))
-    .map((who) => ({ who, a: foundAt(plan.smart, who), b: foundAt(other, who) }))
-    .filter((q) => q.a != null || q.b != null);
-  if (!everyone.length) return drawPerson(plan.heat, rnd);
-  const median = (key) => everyone.map((q) => q[key] ?? Infinity).sort((x, y) => x - y)[everyone.length >> 1];
-  const [ma, mb] = [median('a'), median('b')];
-  const gap = (t, m) => (Number.isFinite(m) ? (t - m) / m : 0);
-  const off = (q) => Math.hypot(gap(q.a, ma), gap(q.b, mb));
-  const fits = (t, m) => (t != null) === Number.isFinite(m);
-  const all = everyone.filter((q) => fits(q.a, ma) && fits(q.b, mb)).sort((x, y) => off(x) - off(y));
-  const missed = (route, who, until) => {
-    let least = Infinity;
-    const q = route.points;
-    for (let i = 1; i < q.length && q[i - 1].t < until - 1; i++) {
-      const [a, b] = [q[i - 1], q[i]];
-      const len = Math.hypot(b.x - a.x, b.y - a.y);
-      const u = len ? Math.max(0, Math.min(1, ((who.x - a.x) * (b.x - a.x) + (who.y - a.y) * (b.y - a.y)) / (len * len))) : 0;
-      if (a.t + (b.t - a.t) * u < until - 1) least = Math.min(least, Math.hypot(a.x + (b.x - a.x) * u - who.x, a.y + (b.y - a.y) * u - who.y));
-    }
-    return least;
+    .map((who) => ({ who, a: foundAt(plan.smart, who), b: foundAt(other, who) }));
+  const alone = everyone.filter((q) => q.a != null && q.b == null);
+  const both = everyone.filter((q) => q.a != null && q.b != null);
+  const otherAlone = everyone.filter((q) => q.a == null && q.b != null);
+  const middle = (list) => [...list].sort((x, y) => x - y)[list.length >> 1];
+  const odds = {
+    alone: alone.length / 4000, both: both.length / 4000, other: otherAlone.length / 4000,
+    lead: both.length ? middle(both.map((q) => q.b - q.a)) : 0,
   };
-  const clear = (q, m) => [[plan.smart, q.a], [other, q.b]].every(([p, t]) => p.routes.every((r) => missed(r, q.who, t ?? Infinity) > m));
-  for (const metres of [180, 150, 120]) {
-    const fit = all.find((q) => clear(q, metres));
-    if (fit && off(fit) < 0.12) return { ...fit.who, close: true };
+  const [sx, sy] = plan.request.lastSeen;
+  const away = (q) => Math.hypot(q.who.x - sx, q.who.y - sy) >= 300;
+  const enough = (alone.length + both.length + otherAlone.length) / 4;
+  const group = [alone.length >= enough ? alone : both, both, alone, otherAlone].map((g) => g.filter(away)).find((g) => g.length);
+  if (!group) return { person: drawPerson(plan.heat, rnd), odds };
+  const off = ['a', 'b'].map((k) => {
+    const m = middle(group.map((q) => q[k] ?? 0)) || 1;
+    return (q) => ((q[k] ?? 0) - m) / m;
+  });
+  const [example] = group.sort((x, y) => Math.hypot(...off.map((f) => f(x))) - Math.hypot(...off.map((f) => f(y))));
+  return { person: example.who, odds };
+}
+
+/**
+ * How brightly to draw each cell, 0 to 1, by share of the likelihood: the likeliest ground
+ * that adds up to half is bright, the next 30% is dim, and the rest is nearly clear.
+ */
+export function glow({ p }) {
+  const order = Uint32Array.from(p.keys()).sort((i, j) => p[j] - p[i]);
+  const out = new Float32Array(p.length);
+  let sum = 0;
+  for (const i of order) {
+    out[i] = sum < 0.5 ? 1 - 0.9 * sum : sum < 0.8 ? 0.4 - (sum - 0.5) * 0.9 : Math.max(0, 0.09 - (sum - 0.8) * 0.6);
+    sum += p[i];
+    if (sum > 0.96) break;
   }
-  if (all.length) return { ...all[0].who, close: off(all[0]) < 0.12 };
-  return drawPerson(plan.heat, rnd);
+  return out;
 }
 
 /** Every minute a drone gets a fresh look at a spot: again only after a minute out of view. */

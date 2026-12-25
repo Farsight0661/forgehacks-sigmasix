@@ -3,7 +3,7 @@
 
 import * as THREE from '../vendor/three.module.min.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { coverTimes, droneAt, FLIGHT } from './model.js';
+import { glow, coverTimes, droneAt, FLIGHT } from './model.js';
 
 THREE.ColorManagement.enabled = false; // colours below are plain screen colours
 
@@ -42,7 +42,7 @@ const terrainFragment = `
     float dc = distance(vP.xz, centre);
     h *= smoothstep(0., 500., sweep - dc) * heatOn;
     float live = h * (1. - flown * .93);
-    float a = smoothstep(.035, .22, live) * .84;
+    float a = smoothstep(.02, .62, live) * .84;
     vec3 heat = ramp(clamp(live, 0., 1.)) * (.80 + .42 * light);
     col = mix(col, heat, a);
     col = mix(col, col + vec3(.052,.056,.058), flown);
@@ -220,9 +220,9 @@ export class Scene {
   /** Swap in a new heat map; the old one melts into it. */
   setHeat(heat, centre, { sweep = false, instant = false } = {}) {
     const u = this.uniforms;
-    const top = Float32Array.from(heat.p).sort()[Math.floor(heat.p.length * 0.9985)] || 1e-6;
+    const light = glow(heat);
     const tex = this.makeTexture(heat.rows, heat.cols, 0);
-    for (let i = 0; i < heat.p.length; i++) tex.image.data[i] = THREE.DataUtils.toHalfFloat(Math.min(1, heat.p[i] / top) ** 0.55);
+    for (let i = 0; i < heat.p.length; i++) tex.image.data[i] = THREE.DataUtils.toHalfFloat(light[i]);
     tex.needsUpdate = true;
     const old = u.heatA.value;
     u.heatA.value = u.heatB.value;
