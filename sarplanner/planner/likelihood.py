@@ -275,11 +275,11 @@ class ShiftedPlanners:
             else:
                 continue
             s = Sortie(drone, start_s, track)
-            looks = Looks(self.air)
-            looks.add(s)
+            looks = Looks(self.air, [s])
             # Same goal as inside the search: see a lot, and see it early.
-            first = np.where(looks.count > 0, looks.times[..., 0] - start_s, 0.0)
-            score = float((left * self.air.see * (looks.count > 0) * (1 - planner.early * first / spec.usable_s)).sum())
+            firsts = np.unique(looks.cell, return_index=True)
+            c, first = firsts[0], looks.when[firsts[1]] - start_s
+            score = float((left.ravel()[c] * self.air.see.ravel()[c] * (1 - planner.early * first / spec.usable_s)).sum())
             if score > best_score:
                 best, best_score = (s, looks), score
         return best

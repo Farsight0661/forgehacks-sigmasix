@@ -9,15 +9,13 @@ assumption, is listed in docs/DRONE.md. ``SPECS`` holds the other set-ups we tes
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import numba as nb
 import numpy as np
 
 from ..formats.grid import Grid
 from ..formats.waypoints import DroneRoute, Home, Mission, Waypoint
-
-MAX_LOOKS = 8
 
 
 @dataclass(frozen=True)
@@ -111,11 +109,14 @@ def _fly(rc, elev, high, cell, cruise, climb, descend, accel, agl, clear, leg):
 
 
 @nb.njit(cache=True)
-def _look(track, looks, n_looks, last, t0, radius, every_s=60.0):
-    """Mark every cell the camera passes over. A cell gets a new look when at
-    least a minute has gone by since it was last in view."""
-    rows, cols = n_looks.shape
-    k_max = looks.shape[2]
+def _look(track, shape, t0, radius, every_s=60.0):
+    """Every look the camera gets along ``track``: (cell index, time) pairs in time
+    order, and how many looks each cell got. A cell gets a new look when at least a
+    minute has gone by since it was last in view."""
+    rows, cols = shape
+    count = np.zeros((rows, cols), dtype=np.int64)
+    last = np.full((rows, cols), -1e9)
+    cell, when, n_ev = np.empty(1 << 16, dtype=np.int64), np.empty(1 << 16), 0
     reach = int(np.ceil(radius))
     for i in range(1, len(track)):
         a, b = track[i - 1], track[i]
@@ -129,10 +130,14 @@ def _look(track, looks, n_looks, last, t0, radius, every_s=60.0):
                 for cc in range(max(ci - reach, 0), min(ci + reach + 1, cols)):
                     if (rr - r) ** 2 + (cc - c) ** 2 > radius * radius:
                         continue
-                    if t - last[rr, cc] > every_s and n_looks[rr, cc] < k_max:
-                        looks[rr, cc, n_looks[rr, cc]] = t
-                        n_looks[rr, cc] += 1
+                    if t - last[rr, cc] > every_s:
+                        if n_ev == len(cell):  # full: double the room
+                            cell, when = np.append(cell, cell), np.append(when, when)
+                        cell[n_ev], when[n_ev] = rr * cols + cc, t
+                        n_ev += 1
+                        count[rr, cc] += 1
                     last[rr, cc] = t
+    return cell[:n_ev].copy(), when[:n_ev].copy(), count
 
 
 def _split(swath_m: float, cell_m: float) -> int:
@@ -207,24 +212,34 @@ class Sortie:
         return self.start_s + float(self.track[-1, 3])
 
 
-@dataclass
 class Looks:
-    """When the camera saw each cell. ``times[r, c, k]`` is the k-th look."""
+    """When the camera saw each cell, with no limit on how many times.
 
-    air: Airspace
-    times: np.ndarray = field(init=False)
-    count: np.ndarray = field(init=False)
-    _last: np.ndarray = field(init=False)
+    ``cell`` and ``when`` list every look (cell = row * columns + column), sorted by
+    cell and then time. ``count[r, c]`` is how many looks a cell got.
+    """
 
-    def __post_init__(self):
-        shape = self.air.terrain.shape
-        self.times = np.full((*shape, MAX_LOOKS), np.inf, dtype="float64")
-        self.count = np.zeros(shape, dtype="int64")
-        self._last = np.full(shape, -1e9)
+    def __init__(self, air: Airspace, sorties: list[Sortie] = ()):
+        self.air = air
+        self.count = np.zeros(air.terrain.shape, dtype="int64")
+        cells, whens = [np.empty(0, "int64")], [np.empty(0)]
+        for s in sorties:
+            # Skip the vertical climb and landing.
+            c, t, n = _look(s.track[1:-1], air.terrain.shape, s.start_s, air.spec.swath_m / 2 / air.cell)
+            cells.append(c), whens.append(t)
+            self.count += n
+        self.cell, self.when = np.concatenate(cells), np.concatenate(whens)
+        order = np.lexsort((self.when, self.cell))
+        self.cell, self.when = self.cell[order], self.when[order]
+        self._from = np.concatenate([[0], np.cumsum(self.count.ravel())])  # where each cell's looks start
 
-    def add(self, s: Sortie) -> None:
-        # Skip the vertical climb and landing.
-        _look(s.track[1:-1], self.times, self.count, self._last, s.start_s, self.air.spec.swath_m / 2 / self.air.cell)
+    def time_of(self, r, c, k) -> np.ndarray:
+        """Time of each cell's k-th look, counting from 0. Infinite if there was none."""
+        i, k = np.asarray(r) * self.count.shape[1] + np.asarray(c), np.asarray(k)
+        ok = k < self.count.ravel()[i]
+        out = np.full(np.shape(ok), np.inf)
+        out[ok] = self.when[(self._from[i] + k)[ok]]
+        return out
 
     def miss_chance(self) -> np.ndarray:
         """Chance that a person in each cell has still not been spotted."""
@@ -232,30 +247,17 @@ class Looks:
 
     def found_by(self, p: np.ndarray, minutes) -> np.ndarray:
         """Chance of having found the person by each minute, if ``p`` is right."""
-        out = np.zeros(len(minutes))
-        for k in range(int(self.count.max())):
-            gain = p * self.air.see * (1 - self.air.see) ** k
-            t = self.times[..., k]
-            seen = np.isfinite(t)
-            order = np.sort(t[seen])
-            total = np.concatenate([[0.0], np.cumsum(gain[seen][np.argsort(t[seen], kind="stable")])])
-            out += total[np.searchsorted(order, np.asarray(minutes) * 60.0, side="right")]
-        return out
+        see = self.air.see.ravel()[self.cell]
+        k = np.arange(len(self.cell)) - self._from[self.cell]  # looks this cell had before
+        gain = p.ravel()[self.cell] * see * (1 - see) ** k
+        order = np.argsort(self.when, kind="stable")
+        total = np.concatenate([[0.0], np.cumsum(gain[order])])
+        return total[np.searchsorted(self.when[order], np.asarray(minutes) * 60.0, side="right")]
 
 
 def merge_looks(air: Airspace, sorties: list[Sortie]) -> Looks:
     """Looks from several sorties, in time order (drones fly at the same time)."""
-    parts = []
-    for s in sorties:
-        one = Looks(air)
-        one.add(s)
-        parts.append(one.times[..., : max(int(one.count.max()), 1)].copy())
-    out = Looks(air)
-    if parts:
-        times = np.sort(np.concatenate(parts, axis=2), axis=2)[..., :MAX_LOOKS]
-        out.times[..., : times.shape[2]] = times
-        out.count = np.isfinite(out.times).sum(axis=2)
-    return out
+    return Looks(air, sorties)
 
 
 def clearance(air: Airspace, sorties: list[Sortie]) -> tuple[float, float]:

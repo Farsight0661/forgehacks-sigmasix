@@ -40,7 +40,7 @@ from sarplanner.heatmap.placeholder import placeholder_heatmap
 from sarplanner.heatmap.scenarios import SNAPSHOT_HOURS, Park
 from sarplanner.hikers.subjects import SUBJECTS
 from sarplanner.planner.baselines import expanding_square_points, lawnmower_points
-from sarplanner.planner.flight import MAX_LOOKS, SPECS, Airspace, clearance, merge_looks
+from sarplanner.planner.flight import SPECS, Airspace, clearance, merge_looks
 from sarplanner.planner.launch import MODES, LaunchSites, plan_pattern, plan_smart
 
 METHODS = ("smart", "lawnmower", "expanding_square", "smart_rules", "smart_rings")
@@ -56,6 +56,8 @@ LABELS = {
 # People who behave differently from the ones the model learned from.
 ODD_MIX = (0.15, 0.35, 0.10, 0.05, 0.35)
 
+NEVER = 1 << 30  # more looks than anyone gets
+
 
 def found_minutes(looks, cells, luck, one_chance=False):
     """Minute each person is first spotted (inf = never). ``luck`` decides how
@@ -66,9 +68,8 @@ def found_minutes(looks, cells, luck, one_chance=False):
     r, c = cells[ok, 0], cells[ok, 1]
     need = np.floor(np.log(luck[ok]) / np.log(1 - looks.air.see[r, c])).astype(int)
     if one_chance:
-        need = np.where((looks.air.terrain["forest"][r, c] == 1) & (need > 0), MAX_LOOKS, need)
-    t = np.where(need < MAX_LOOKS, looks.times[r, c, np.minimum(need, MAX_LOOKS - 1)], np.inf)
-    out[ok] = t / 60
+        need = np.where((looks.air.terrain["forest"][r, c] == 1) & (need > 0), NEVER, need)
+    out[ok] = looks.time_of(r, c, need) / 60
     return out
 
 

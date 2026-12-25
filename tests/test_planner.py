@@ -166,8 +166,7 @@ def test_camera_strip_is_as_wide_as_the_drone_says(terrain):
     for spec in SPECS.values():
         air = Airspace(terrain, spec)
         row = int(air.cells(50))
-        looks = Looks(air)
-        looks.add(Sortie(1, 0.0, air.sortie(np.array([[row, 20.0], [row, 120.0]]), (row, 20))))
+        looks = Looks(air, [Sortie(1, 0.0, air.sortie(np.array([[row, 20.0], [row, 120.0]]), (row, 20)))])
         assert (looks.count[:, 70] > 0).sum() * air.cell == spec.swath_m
     p = np.random.default_rng(0).random(terrain.shape)
     air = Airspace(terrain)
@@ -187,8 +186,26 @@ def test_people_under_trees_can_have_one_chance_only(terrain):
 
     air = Airspace(terrain)  # trees from column 50 (small cell 100) on
     looks = Looks(air)
-    looks.times[60, [20, 150], :3], looks.count[60, [20, 150]] = [60, 600, 1200], 3
+    looks.time_of = lambda r, c, k: np.where(k < 3, np.array([60.0, 600.0, 1200.0])[np.minimum(k, 2)], np.inf)
     cells = np.array([[60, 20], [60, 20], [60, 150], [60, 150], [-1, -1]])
     luck = np.array([0.9, 0.1, 0.9, 0.7, 0.9])  # found on look 1, 2, 1, 2
     assert found_minutes(looks, cells, luck).tolist() == [1, 10, 1, 10, np.inf]
     assert found_minutes(looks, cells, luck, one_chance=True).tolist() == [1, 10, 1, np.inf, np.inf]
+
+
+def test_every_look_counts(terrain):
+    """Twenty passes over the same spot are twenty looks, not eight."""
+    from sarplanner.planner.flight import Looks, Sortie
+
+    air = Airspace(terrain, DroneSpec(battery_min=60))
+    there_and_back = np.array([[100.0, 20.0], [100.0, 90.0]] * 10)
+    s = Sortie(1, 0.0, air.sortie(there_and_back, (100, 20)))
+    looks = Looks(air, [s, Sortie(2, 5000.0, s.track)])
+    one = Looks(air, [s])
+    mid = one.count[100, 55]
+    assert mid > 8 and looks.count[100, 55] == 2 * mid == (looks.cell == 100 * looks.count.shape[1] + 55).sum()
+    t = looks.time_of(100, 55, np.arange(2 * mid + 1))
+    assert (np.diff(t[:-1]) > 60).all() and t[-1] == np.inf
+    p = np.zeros(looks.count.shape)
+    p[100, 55] = 1
+    assert looks.found_by(p, [1e6])[0] == pytest.approx(1 - (1 - air.see[100, 55]) ** (2 * mid))
