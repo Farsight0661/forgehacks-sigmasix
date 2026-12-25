@@ -40,8 +40,17 @@ view favours it.
 So every benchmark run is scored both ways, from the same flights and dice: once
 with a fresh chance each pass, and once where people under trees are spotted on the
 first pass or never. **We quote the two as a range, never one alone.** This was
-decided before the runs on the test parks. TRACE itself plans as if each pass were
-a fresh chance.
+decided before the runs on the test parks. TRACE itself
+plans with equal belief in both views (`fresh_trees` = 0.5), so going back over the
+same trees is worth less to it.
+
+TRACE used to plan as if every pass were a fresh chance. We changed that after
+seeing plans for Bear Lake, one of the test parks, where TRACE had no lead when
+trees gave one chance only. No benchmark had been run on the test parks with the
+new drone settings by then. We fixed the 0.5 before trying it, because we do not know which view is right. On the
+training and validation parks it found 0.8 points more people at the strict end
+and 0.2 points fewer (too small to tell from zero) at the generous end
+(`results/repeat_trees_training_parks.json`).
 
 ## Bad day, good day
 

@@ -88,10 +88,10 @@ class PlanService:
         p = heat["probability"].astype("float64")
         p = air.spread(p / p.sum())
         already = self._already(air, req.get("searched"))
-        now = p * already.miss_chance() if already else p
+        now = p * air.unseen(already.count) if already else p
         shown = now / now.sum()
 
-        smart, maps = plan_mission(air, now, home, horizon, drones, planner=ShiftedPlanners(air, home))
+        smart, maps = plan_mission(air, p, home, horizon, drones, already=already, planner=ShiftedPlanners(air, home))
         mower = fly_pattern(air, lawnmower_points(air, home, drones), home, horizon)
         square = fly_pattern(air, expanding_square_points(air, seen, drones), home, horizon)
         if not smart:
@@ -102,7 +102,7 @@ class PlanService:
             if not sorties:
                 return None
             looks = merge_looks(air, sorties)
-            curve, once = looks.found_by(shown, minutes), looks.found_by(shown, minutes, one_chance=True)
+            curve, once = (looks.found_by(p, minutes, one, already.count if already else None) for one in (False, True))
             out = to_mission(air, sorties, home, label, {"probability_covered": round(float(curve[-1]), 4)}).to_dict()
             out["found_by_minute"] = [round(float(v), 4) for v in curve]
             out["found_by_minute_one_chance"] = [round(float(v), 4) for v in once]

@@ -135,17 +135,18 @@ class _SmartBattery:
     """Next flight for TRACE: most probability found per minute, driving included."""
 
     def __init__(self, p, planners):
-        self.left, self.planners = np.asarray(p, dtype="float64").copy(), planners
+        self.p, self.planners = np.asarray(p, dtype="float64"), planners
+        self.air, self.count = planners[0].air, np.zeros(self.p.shape, dtype="int64")
 
     def options(self, drone, spot, start_s):
-        out = self.planners[spot].fly(self.left, drone + 1, start_s)
+        out = self.planners[spot].fly(self.p * self.air.next_look(self.count), drone + 1, start_s)
         if out is None:
             return None
         s, looks = out
-        return s, float((self.left * (1 - looks.miss_chance())).sum()), looks
+        return s, float((self.p * (self.air.unseen(self.count) - self.air.unseen(self.count + looks.count))).sum()), looks
 
     def take(self, drone, option):
-        self.left = self.left * option[2].miss_chance()
+        self.count += option[2].count
 
 
 class _PatternBattery:

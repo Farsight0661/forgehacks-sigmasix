@@ -211,13 +211,13 @@ class LikelihoodPlanner:
         c0, c1 = np.clip(self.c - half, 0, p.shape[1]), np.clip(self.c + half + 1, 0, p.shape[1])
         return s[np.ix_(r1, c1)] - s[np.ix_(r0, c1)] - s[np.ix_(r1, c0)] + s[np.ix_(r0, c0)]
 
-    def plan(self, p_left: np.ndarray, spare_s: float = 0.0) -> np.ndarray:
+    def plan(self, worth: np.ndarray, spare_s: float = 0.0) -> np.ndarray:
         """Best route for one battery, as (row, col) points between take-off and
-        landing. ``p_left`` = chance the person is there and not yet spotted."""
+        landing. ``worth`` = chance that a look at each cell now spots the person."""
         from scipy import ndimage
 
         s = self.air.spec
-        value = self._blocks(p_left * self.air.see)
+        value = self._blocks(worth)
         ground = self.air.elev[int(self.home[0]), int(self.home[1])]
         rise = self.alt.ravel()[self.home_i] - ground
         gap = np.hypot(self.r[self.home_i // len(self.c)] - self.home[0], self.c[self.home_i % len(self.c)] - self.home[1]) * self.air.cell
@@ -261,15 +261,15 @@ class ShiftedPlanners:
         self.air, self.home = air, (float(home_cell[0]), float(home_cell[1]))
         self.planners = [LikelihoodPlanner(air, home_cell, shift=x, **settings) for x in shifts]
 
-    def fly(self, left: np.ndarray, drone: int, start_s: float) -> tuple[Sortie, Looks] | None:
-        """The best flight for one battery and what it sees."""
+    def fly(self, worth: np.ndarray, drone: int, start_s: float) -> tuple[Sortie, Looks] | None:
+        """The best flight for one battery and what it sees. ``worth`` as in ``plan``."""
         spec = self.air.spec
         best, best_score = None, 0.0
         for planner in self.planners:
             # The exact flight can be a few seconds longer than the lattice
             # says. If it touches the battery reserve, plan again with less time.
             for spare in (10.0, 25.0, 50.0, 100.0, 200.0):
-                track = self.air.sortie(planner.plan(left, spare), self.home)
+                track = self.air.sortie(planner.plan(worth, spare), self.home)
                 if track[-1, 3] <= spec.usable_s:
                     break
             else:
@@ -279,7 +279,7 @@ class ShiftedPlanners:
             # Same goal as inside the search: see a lot, and see it early.
             firsts = np.unique(looks.cell, return_index=True)
             c, first = firsts[0], looks.when[firsts[1]] - start_s
-            score = float((left.ravel()[c] * self.air.see.ravel()[c] * (1 - planner.early * first / spec.usable_s)).sum())
+            score = float((worth.ravel()[c] * (1 - planner.early * first / spec.usable_s)).sum())
             if score > best_score:
                 best, best_score = (s, looks), score
         return best
@@ -293,7 +293,8 @@ def plan_mission(air: Airspace, p: np.ndarray, home_cell, horizon_min: float = 1
     """
     planner = planner or ShiftedPlanners(air, home_cell)
     p = np.asarray(p, dtype="float64")
-    left = p * already.miss_chance() if already is not None else p.copy()
+    count = already.count.copy() if already is not None else np.zeros(p.shape, dtype="int64")
+    left = p * air.unseen(count)
     free = [delay_s] * drones
     sorties: list[Sortie] = []
     maps = []
@@ -301,12 +302,13 @@ def plan_mission(air: Airspace, p: np.ndarray, home_cell, horizon_min: float = 1
         d = int(np.argmin(free))
         if free[d] + air.spec.usable_s > horizon_min * 60 + 1 or left.sum() < 1e-6:
             break
-        flight = planner.fly(left, d + 1, free[d])
+        flight = planner.fly(p * air.next_look(count), d + 1, free[d])
         if flight is None:
             break
         s, looks = flight
         sorties.append(s)
         free[d] = s.end_s + air.spec.swap_min * 60
-        left = left * looks.miss_chance()
+        count += looks.count
+        left = p * air.unseen(count)
         maps.append((s.end_s / 60, left / left.sum()))
     return sorties, maps

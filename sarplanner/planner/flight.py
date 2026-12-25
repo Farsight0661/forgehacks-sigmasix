@@ -33,6 +33,10 @@ class DroneSpec:
     leg_m: float = 150.0  # longest gap between waypoints
     see_open: float = 0.78  # chance one pass spots a person in the open
     see_forest: float = 0.25  # chance one pass spots a person under trees
+    # Does another pass under trees get a fresh chance, or do the same branches hide
+    # the person again? Nobody has measured it. 1 = fresh chance, 0 = one chance only.
+    # TRACE plans with equal belief in both.
+    fresh_trees: float = 0.5
 
     @property
     def usable_s(self) -> float:
@@ -45,7 +49,7 @@ SPECS = {
     "astro": DroneSpec(),
     "cautious": DroneSpec(cruise_mps=5.0, battery_min=20.0, reserve=0.3, see_open=0.49, see_forest=0.10),
     "optimistic": DroneSpec(cruise_mps=15.0, battery_min=30.0, see_open=0.92, see_forest=0.50),
-    "first_guess": DroneSpec(swath_m=150.0, see_open=0.85, see_forest=0.50),
+    "first_guess": DroneSpec(swath_m=150.0, see_open=0.85, see_forest=0.50, fresh_trees=1.0),
 }
 
 
@@ -172,6 +176,17 @@ class Airspace:
         self.high = np.maximum(self.elev, near - (spec.agl_m - spec.min_clear_m))
         self.see = np.where(terrain["forest"] == 1, spec.see_forest, spec.see_open)
 
+        # How much each cell trusts that another pass is a fresh chance.
+        self.fresh = np.where(terrain["forest"] == 1, spec.fresh_trees, 1.0)
+
+    def unseen(self, count) -> np.ndarray:
+        """Chance that someone is still not spotted after ``count`` looks at each cell."""
+        return self.fresh * (1 - self.see) ** count + (1 - self.fresh) * (1 - self.see * (count > 0))
+
+    def next_look(self, count) -> np.ndarray:
+        """Chance that someone is spotted by one more look, after ``count`` looks."""
+        return self.see * (self.fresh * (1 - self.see) ** count + (1 - self.fresh) * (count == 0))
+
     def cells(self, rc, part=0):
         """Map cells to small cells. ``part`` picks which one inside the map cell."""
         return np.asarray(rc) * self.split + part
@@ -241,17 +256,20 @@ class Looks:
         out[ok] = self.when[(self._from[i] + k)[ok]]
         return out
 
-    def miss_chance(self) -> np.ndarray:
-        """Chance that a person in each cell has still not been spotted."""
-        return (1 - self.air.see) ** self.count
-
-    def found_by(self, p: np.ndarray, minutes, one_chance: bool = False) -> np.ndarray:
+    def found_by(self, p: np.ndarray, minutes, one_chance: bool = False, before: np.ndarray | None = None) -> np.ndarray:
         """Chance of having found the person by each minute, if ``p`` is right.
-        ``one_chance``: under trees, only the first pass can spot them (docs/DRONE.md)."""
+        ``one_chance``: under trees, only the first pass can spot them (docs/DRONE.md).
+        ``before``: looks each cell had in an earlier search that found nobody."""
+        if before is not None:
+            trees = self.air.terrain["forest"] == 1
+            left = (1 - self.air.see) ** (np.where(trees, np.minimum(before, 1), before) if one_chance else before)
+            p = p * left / (p * left).sum()
         see = self.air.see.ravel()[self.cell]
         k = np.arange(len(self.cell)) - self._from[self.cell]  # looks this cell had before
         gain = p.ravel()[self.cell] * see * (1 - see) ** k
         if one_chance:
+            if before is not None:
+                k = k + before.ravel()[self.cell]
             gain[(self.air.terrain["forest"].ravel()[self.cell] == 1) & (k > 0)] = 0
         order = np.argsort(self.when, kind="stable")
         total = np.concatenate([[0.0], np.cumsum(gain[order])])

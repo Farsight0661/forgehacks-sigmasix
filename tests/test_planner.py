@@ -85,7 +85,7 @@ def test_found_by_matches_miss_chance(terrain, heat):
     heat = air.spread(heat)
     sorties, _ = plan_mission(air, heat, air.cells((50, 5)), horizon_min=60)
     looks = merge_looks(air, sorties)
-    assert looks.found_by(heat, [1e6])[0] == pytest.approx(1 - (heat * looks.miss_chance()).sum())
+    assert looks.found_by(heat, [1e6])[0] == pytest.approx(1 - (heat * (1 - air.see) ** looks.count).sum())
     curve = looks.found_by(heat, range(61))
     assert curve[0] == 0 and (np.diff(curve) >= 0).all()
 
@@ -209,3 +209,16 @@ def test_every_look_counts(terrain):
     p = np.zeros(looks.count.shape)
     p[100, 55] = 1
     assert looks.found_by(p, [1e6])[0] == pytest.approx(1 - (1 - air.see[100, 55]) ** (2 * mid))
+
+
+def test_repeat_passes_under_trees_count_for_less(terrain, heat):
+    from dataclasses import replace
+
+    n = np.zeros((200, 200), dtype=int)
+    for w in (0.0, 0.5, 1.0):
+        air = Airspace(terrain, replace(DroneSpec(), fresh_trees=w))
+        assert np.allclose(air.next_look(n), air.see)
+        for k in (0, 1, 5):  # what a look finds is what is no longer unseen
+            assert np.allclose(air.unseen(n + k) - air.unseen(n + k + 1), air.next_look(n + k))
+        assert air.next_look(n + 1)[0, 150] == pytest.approx(w * 0.25 * 0.75)  # trees
+        assert air.next_look(n + 1)[0, 0] == pytest.approx(0.78 * 0.22)  # open ground
