@@ -33,7 +33,7 @@ because browsers block pages opened that way from loading the map data.
 | `data/plan.json` | One saved plan from the trained model, from `scripts/plan_search.py` |
 | `data/plans/` | More saved plans from the trained model. Remake with `python web/tools/export_plans.py` |
 | `data/forest.json` | Where the woods are, so replays miss people under trees. Remake with `python web/tools/export_forest.py` |
-| `data/benchmark.json` | Results of the 10,800 simulated searches, from `scripts/run_benchmark.py` |
+| `data/benchmark.json` | Results of the 360 simulated searches with 10,800 simulated people, from `scripts/run_benchmark.py` |
 
 ## Colours
 
