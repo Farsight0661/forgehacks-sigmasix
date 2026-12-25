@@ -4,7 +4,8 @@
 
 Tries ``fresh_trees`` 1 (every pass is a fresh chance), 0.5 (equal belief in both)
 and 0 (one chance only) on the training and validation parks, never the test
-parks. Same cases, people and dice each time, one drone, scored both ways.
+parks. Same cases, people and dice each time, one drone, scored on people who may
+walk on and on people who stay put.
 """
 import _setup_path  # noqa: F401
 import run_benchmark as bench  # first: it sets the thread limits
@@ -20,7 +21,7 @@ from sarplanner.config import REPO_ROOT, area_names
 
 WEIGHTS = (1.0, 0.5, 0.0)
 MINUTES = (30, 60, 180)
-VIEWS = {"fresh_chance": "main", "one_chance": "main_once"}
+VIEWS = {f"{who}, {name}": ("main", moves, view) for who, moves in (("walking on", "move"), ("staying put", "stay")) for name, view in (("fresh chance", "fresh"), ("one chance", "once"))}
 
 
 def job(a):
@@ -44,7 +45,7 @@ def main():
     draw = np.random.default_rng(0).integers(len(rows[1.0]), size=(2000, len(rows[1.0])))
 
     def shares(w, view, method, minute):
-        return np.array([(r["t"][VIEWS[view], method, "nearest", 1] <= minute).mean() for r in rows[w]])
+        return np.array([(r["t"][(*VIEWS[view], method, "nearest", 1)] <= minute).mean() for r in rows[w]])
 
     out = {"commit": bench.git_commit(), "parks": parks, "cases": len(rows[1.0]), "people_per_case": 30, "drones": 1, "found": {}, "change_from_weight_1": {}}
     for view in VIEWS:

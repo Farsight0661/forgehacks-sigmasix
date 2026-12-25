@@ -179,14 +179,6 @@ class Airspace:
         # How much each cell trusts that another pass is a fresh chance.
         self.fresh = np.where(terrain["forest"] == 1, spec.fresh_trees, 1.0)
 
-    def unseen(self, count) -> np.ndarray:
-        """Chance that someone is still not spotted after ``count`` looks at each cell."""
-        return self.fresh * (1 - self.see) ** count + (1 - self.fresh) * (1 - self.see * (count > 0))
-
-    def next_look(self, count) -> np.ndarray:
-        """Chance that someone is spotted by one more look, after ``count`` looks."""
-        return self.see * (self.fresh * (1 - self.see) ** count + (1 - self.fresh) * (count == 0))
-
     def cells(self, rc, part=0):
         """Map cells to small cells. ``part`` picks which one inside the map cell."""
         return np.asarray(rc) * self.split + part
@@ -256,20 +248,14 @@ class Looks:
         out[ok] = self.when[(self._from[i] + k)[ok]]
         return out
 
-    def found_by(self, p: np.ndarray, minutes, one_chance: bool = False, before: np.ndarray | None = None) -> np.ndarray:
-        """Chance of having found the person by each minute, if ``p`` is right.
-        ``one_chance``: under trees, only the first pass can spot them (docs/DRONE.md).
-        ``before``: looks each cell had in an earlier search that found nobody."""
-        if before is not None:
-            trees = self.air.terrain["forest"] == 1
-            left = (1 - self.air.see) ** (np.where(trees, np.minimum(before, 1), before) if one_chance else before)
-            p = p * left / (p * left).sum()
+    def found_by(self, p: np.ndarray, minutes, one_chance: bool = False) -> np.ndarray:
+        """Chance of having found someone who stays put by each minute, if ``p`` is
+        right. ``one_chance``: under trees, only the first pass can spot them
+        (docs/DRONE.md). For someone who may walk on, see belief.chance_found."""
         see = self.air.see.ravel()[self.cell]
         k = np.arange(len(self.cell)) - self._from[self.cell]  # looks this cell had before
         gain = p.ravel()[self.cell] * see * (1 - see) ** k
         if one_chance:
-            if before is not None:
-                k = k + before.ravel()[self.cell]
             gain[(self.air.terrain["forest"].ravel()[self.cell] == 1) & (k > 0)] = 0
         order = np.argsort(self.when, kind="stable")
         total = np.concatenate([[0.0], np.cumsum(gain[order])])

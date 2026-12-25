@@ -175,22 +175,52 @@ def test_camera_strip_is_as_wide_as_the_drone_says(terrain):
         Airspace(terrain, DroneSpec(swath_m=77))
 
 
-def test_people_under_trees_can_have_one_chance_only(terrain):
+def _bench():
     import sys
     from pathlib import Path
 
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-    from run_benchmark import found_minutes
+    import run_benchmark
 
+    return run_benchmark
+
+
+def _looks(air, events):
+    """Looks made up by hand: (small cell, seconds) pairs."""
     from sarplanner.planner.flight import Looks
 
-    air = Airspace(terrain)  # trees from column 50 (small cell 100) on
     looks = Looks(air)
-    looks.time_of = lambda r, c, k: np.where(k < 3, np.array([60.0, 600.0, 1200.0])[np.minimum(k, 2)], np.inf)
-    cells = np.array([[60, 20], [60, 20], [60, 150], [60, 150], [-1, -1]])
+    looks.cell, looks.when = np.array([e[0] for e in events]), np.array([float(e[1]) for e in events])
+    return looks
+
+
+def test_people_under_trees_can_have_one_chance_only(terrain):
+    found = _bench().found_minutes
+    air = Airspace(terrain)  # trees from column 50 (small cell 100) on
+    grass, trees = 60 * 200 + 20, 60 * 200 + 150
+    looks = _looks(air, [(c, t) for c in (grass, trees) for t in (60, 600, 1200)])
+    places = np.array([[grass], [grass], [trees], [trees], [-1]])
     luck = np.array([0.9, 0.1, 0.9, 0.7, 0.9])  # found on look 1, 2, 1, 2
-    assert found_minutes(looks, cells, luck).tolist() == [1, 10, 1, 10, np.inf]
-    assert found_minutes(looks, cells, luck, one_chance=True).tolist() == [1, 10, 1, np.inf, np.inf]
+    assert found(looks, places, luck).tolist() == [1, 10, 1, 10, np.inf]
+    assert found(looks, places, luck, one_chance=True).tolist() == [1, 10, 1, np.inf, np.inf]
+
+
+def test_walking_people_are_only_found_where_they_are(terrain):
+    found = _bench().found_minutes
+    air = Airspace(terrain)
+    a, b = 60 * 200 + 150, 60 * 200 + 154  # two map cells, both under trees
+    walks = np.repeat([[a, b]], 3, axis=0).repeat(20, axis=1)  # in a for 10 minutes, then in b
+    luck = np.array([0.9, 0.7, 0.9])
+    # Walked into ground that was searched before: found there by the next pass.
+    assert found(_looks(air, [(b, 60), (b, 900)]), walks, luck)[0] == 15
+    # Left before the drone came: not found.
+    assert found(_looks(air, [(a, 900)]), walks, luck)[0] == np.inf
+    # Missed under one tree, walked on: gets a new chance under the next, even in the strict view.
+    assert found(_looks(air, [(a, 60), (a, 300), (b, 900)]), walks, luck, one_chance=True)[1] == 15
+    # Looking twice at the same place does not help in the strict view.
+    assert found(_looks(air, [(a, 60), (a, 300)]), walks, luck, one_chance=True)[1] == np.inf
+    # One pass over a person stepping into the next cell is one look, not two.
+    assert found(_looks(air, [(a, 599), (b, 605)]), walks, luck)[1] == np.inf
 
 
 def test_every_look_counts(terrain):
@@ -214,11 +244,61 @@ def test_every_look_counts(terrain):
 def test_repeat_passes_under_trees_count_for_less(terrain, heat):
     from dataclasses import replace
 
-    n = np.zeros((200, 200), dtype=int)
+    from sarplanner.planner.belief import Belief, Forecast
+
     for w in (0.0, 0.5, 1.0):
         air = Airspace(terrain, replace(DroneSpec(), fresh_trees=w))
-        assert np.allclose(air.next_look(n), air.see)
-        for k in (0, 1, 5):  # what a look finds is what is no longer unseen
-            assert np.allclose(air.unseen(n + k) - air.unseen(n + k + 1), air.next_look(n + k))
-        assert air.next_look(n + 1)[0, 150] == pytest.approx(w * 0.25 * 0.75)  # trees
-        assert air.next_look(n + 1)[0, 0] == pytest.approx(0.78 * 0.22)  # open ground
+        p = air.spread(heat)
+        b = Belief(air, Forecast([1.0], [p]))
+        assert np.allclose(b.worth(), p * air.see)
+        for _ in range(3):  # what a look finds is what is gone from the map
+            was, worth = b.total(), b.worth()
+            b.look(np.ones(p.shape, dtype=int))
+            assert np.allclose(was - b.total(), worth)
+        b = Belief(air, Forecast([1.0], [p]))
+        b.look(np.ones(p.shape, dtype=int))
+        assert np.allclose(b.worth()[:, 100:], p[:, 100:] * w * 0.25 * 0.75)  # trees
+        assert np.allclose(b.worth()[:, :100], p[:, :100] * 0.78 * 0.22)  # open ground
+
+
+def test_belief_follows_time(terrain, heat):
+    from sarplanner.planner.belief import Belief, Forecast
+
+    air = Airspace(terrain)
+    first, later = heat, np.roll(heat, 15, axis=1) * 0.8  # they drift east, and a fifth leave
+    f = Forecast([2.0, 3.0], [first, later]).on(air)
+    b = Belief(air, f)
+    b.wait(60)
+    for part in (b.fresh, b.new + b.missed, b.total()):  # nobody searched: the model's own later map
+        assert np.allclose(part, air.spread(later))
+    # Searched woods: whoever walks in afterwards counts as not looked at yet.
+    b = Belief(air, f)
+    b.look(np.ones(b.now.shape, dtype=int))
+    assert b.new[:, 100:].sum() == 0
+    b.wait(60)
+    rises = f.at(60) > f.at(0)
+    trees = air.terrain["forest"] == 1
+    assert (b.new[rises & trees] > 0).all() and b.new[~rises & trees].sum() == 0
+    assert b.fresh.sum() < 0.8 * 0.8  # nothing comes back from outside
+    # A total that rises does not create people.
+    b = Belief(air, Forecast([2.0, 3.0], [later, first]).on(air))
+    b.wait(60)
+    assert b.fresh.sum() == pytest.approx(1.0)
+
+
+def test_chance_found_matches_simulated_people(terrain, heat):
+    """The curve shown on the page agrees with dice rolled for people who stay put."""
+    from sarplanner.planner.belief import Belief, Forecast, chance_found
+
+    air = Airspace(terrain)
+    f = Forecast([1.0], [air.spread(heat)])
+    sorties, _ = plan_mission(air, f, air.cells((50, 5)), horizon_min=60)
+    curves = chance_found(air, sorties, Belief(air, f), range(61))
+    looks = merge_looks(air, sorties)
+    for one_chance, c in zip((False, True), curves):
+        assert np.allclose(c, looks.found_by(f.maps[0], range(61), one_chance))
+    rng = np.random.default_rng(3)
+    places = rng.choice(f.maps[0].size, size=4000, p=f.maps[0].ravel())[:, None]
+    for one_chance, c in zip((False, True), curves):
+        share = (_bench().found_minutes(looks, places, rng.random(4000), one_chance) <= 60).mean()
+        assert share == pytest.approx(c[-1], abs=0.03)

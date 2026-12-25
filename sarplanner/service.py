@@ -13,6 +13,7 @@ from .heatmap.features import TerrainFeatures
 from .heatmap.model import LikelihoodModel
 from .hikers.subjects import SUBJECTS
 from .planner.baselines import expanding_square_points, fly_pattern, lawnmower_points
+from .planner.belief import Belief, Forecast, chance_found
 from .planner.flight import Airspace, DroneSpec, Looks, Sortie, merge_looks, to_mission
 from .planner.likelihood import ShiftedPlanners, plan_mission
 
@@ -85,13 +86,14 @@ class PlanService:
         seen, home = (tuple(int(v) for v in air.cells(x)) for x in (start, home))
 
         heat = self.model.predict(feats, start, subject, hours)
-        p = heat["probability"].astype("float64")
-        p = air.spread(p / p.sum())
+        forecast = self.model.forecast(feats, feats.from_start(start), subject, hours, horizon).on(air)
         already = self._already(air, req.get("searched"))
-        now = p * air.unseen(already.count) if already else p
-        shown = now / now.sum()
+        walks_on, stays_put = Belief(air, forecast), Belief(air, Forecast([hours], forecast.maps[:1]))
+        if already:
+            walks_on.look(already.count), stays_put.look(already.count)
+        shown = walks_on.total() / walks_on.total().sum()
 
-        smart, maps = plan_mission(air, p, home, horizon, drones, already=already, planner=ShiftedPlanners(air, home))
+        smart, maps = plan_mission(air, forecast, home, horizon, drones, already=already, planner=ShiftedPlanners(air, home))
         mower = fly_pattern(air, lawnmower_points(air, home, drones), home, horizon)
         square = fly_pattern(air, expanding_square_points(air, seen, drones), home, horizon)
         if not smart:
@@ -101,11 +103,11 @@ class PlanService:
         def mission(sorties, label):
             if not sorties:
                 return None
-            looks = merge_looks(air, sorties)
-            curve, once = (looks.found_by(p, minutes, one, already.count if already else None) for one in (False, True))
+            curve, once = chance_found(air, sorties, walks_on, minutes)
+            still, still_once = chance_found(air, sorties, stays_put, minutes)
             out = to_mission(air, sorties, home, label, {"probability_covered": round(float(curve[-1]), 4)}).to_dict()
-            out["found_by_minute"] = [round(float(v), 4) for v in curve]
-            out["found_by_minute_one_chance"] = [round(float(v), 4) for v in once]
+            for key, c in (("", curve), ("_one_chance", once), ("_stay_put", still), ("_stay_put_one_chance", still_once)):
+                out["found_by_minute" + key] = [round(float(v), 4) for v in c]
             return out
 
         lat_lon = [g.cell_center_lonlat(r, c) for r, c in ((-0.5, -0.5), (-0.5, g.cols - 0.5), (g.rows - 0.5, g.cols - 0.5), (g.rows - 0.5, -0.5))]

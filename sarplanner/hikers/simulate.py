@@ -205,8 +205,9 @@ def _walk(elev, path, lake, water, building, drainage, dist_road, cell, r0, c0, 
     return out
 
 
-def simulate(walk: WalkMap, start_cell, subject: Subject, n: int = 4000, seed: int = 0, old_rules: bool = False) -> np.ndarray:
-    """Positions of ``n`` lost people at each of ``SNAPSHOT_HOURS``.
+def simulate(walk: WalkMap, start_cell, subject: Subject, n: int = 4000, seed: int = 0, old_rules: bool = False, hours=SNAPSHOT_HOURS) -> np.ndarray:
+    """Positions of ``n`` lost people at each of ``hours`` missing. The same seed
+    gives the same walks whatever ``hours`` are asked for.
 
     Returns an int array ``(n, hours, 2)`` of (row, col); -1 means the person
     walked off the map.
@@ -220,7 +221,7 @@ def simulate(walk: WalkMap, start_cell, subject: Subject, n: int = 4000, seed: i
         walk.elev, walk.path, walk.lake, walk.water, walk.building, walk.drainage, walk.dist_road, walk.cell_m,
         int(start_cell[0]), int(start_cell[1]), n, int(seed),
         subject.speed, subject.off_trail, np.array(subject.moving_hours), np.cumsum(subject.behaviour_mix) - 1e-12,
-        subject.stop_at_building, subject.stop_at_water, SNAPSHOT_HOURS, _WEIGHTS, EASE, STEEP, walk.tan_slope, old_rules,
+        subject.stop_at_building, subject.stop_at_water, np.asarray(hours, dtype="float64"), _WEIGHTS, EASE, STEEP, walk.tan_slope, old_rules,
     )
 
 

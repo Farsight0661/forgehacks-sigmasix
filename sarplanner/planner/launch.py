@@ -26,7 +26,8 @@ import numpy as np
 
 from ..formats.grid import Grid
 from .baselines import fly_pattern, pattern_battery
-from .flight import Airspace, Sortie, merge_looks
+from .belief import Belief, Forecast, chance_found
+from .flight import Airspace, Sortie
 from .likelihood import ShiftedPlanners, plan_mission
 
 MODES = ("nearest", "hike", "pick", "move")
@@ -108,11 +109,12 @@ def plan_smart(air: Airspace, p: np.ndarray, sites: LaunchSites, horizon_min: fl
     """TRACE's sorties for a launch mode. Uses only the heat map ``p``."""
     if mode == "move":
         return _roam(air, sites, horizon_min, drones, _SmartBattery(p, [ShiftedPlanners(air, c) for c in sites.cells]))
-    best, best_score = [], -1.0
+    best, best_score, options = [], -1.0, sites.choices(mode)
+    start = Belief(air, p if isinstance(p, Forecast) else Forecast([1.0], [np.asarray(p, dtype="float64")]))
     minutes = np.arange(0, horizon_min + 1, 5)
-    for cell, delay in sites.choices(mode):
+    for cell, delay in options:
         s = plan_mission(air, p, cell, horizon_min, drones, delay_s=delay)[0]
-        score = merge_looks(air, s).found_by(p, minutes).mean() if s else 0.0
+        score = chance_found(air, s, start, minutes)[0].mean() if s and len(options) > 1 else 0.0
         if score > best_score:
             best, best_score = s, score
     return best
@@ -135,18 +137,22 @@ class _SmartBattery:
     """Next flight for TRACE: most probability found per minute, driving included."""
 
     def __init__(self, p, planners):
-        self.p, self.planners = np.asarray(p, dtype="float64"), planners
-        self.air, self.count = planners[0].air, np.zeros(self.p.shape, dtype="int64")
+        if not isinstance(p, Forecast):
+            p = Forecast([1.0], [np.asarray(p, dtype="float64")])
+        self.belief, self.planners = Belief(planners[0].air, p), planners
 
     def options(self, drone, spot, start_s):
-        out = self.planners[spot].fly(self.p * self.air.next_look(self.count), drone + 1, start_s)
+        out = self.planners[spot].fly(self.belief.worth(), drone + 1, start_s)
         if out is None:
             return None
         s, looks = out
-        return s, float((self.p * (self.air.unseen(self.count) - self.air.unseen(self.count + looks.count))).sum()), looks
+        then = self.belief.copy()
+        then.look(looks.count)
+        return s, float(self.belief.total().sum() - then.total().sum()), looks
 
     def take(self, drone, option):
-        self.count += option[2].count
+        self.belief.look(option[2].count)
+        self.belief.wait(option[0].end_s / 60)
 
 
 class _PatternBattery:

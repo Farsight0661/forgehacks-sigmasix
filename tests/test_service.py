@@ -38,6 +38,7 @@ def test_answer_shape(answer):
         both, once = answer[key]["found_by_minute"], answer[key]["found_by_minute_one_chance"]
         assert len(both) == len(once) == len(answer["minutes"]) == 61
         assert all(b <= a for a, b in zip(both, once))
+        assert len(answer[key]["found_by_minute_stay_put"]) == len(answer[key]["found_by_minute_stay_put_one_chance"]) == 61
     for u in answer["updates"]:
         assert len(u["values"]) == u["rows"] * u["cols"] and sum(u["values"]) == pytest.approx(1, abs=0.01)
     json.dumps(answer, allow_nan=False)

@@ -3,8 +3,8 @@
 For each battery it searches over thousands of possible routes and keeps the
 one that sees the most probability, with a bonus for seeing it early. Every
 route has to get home with the battery reserve untouched. After each battery
-the heat map is updated ("we looked there and saw nothing") and the next
-battery is planned on the updated map. With several drones, each new flight is
+the heat map is updated ("we looked there and saw nothing", and the person may
+have walked on) and the next battery is planned on the updated map. With several drones, each new flight is
 planned around the ones already in the air, so they spread out on their own.
 
 The search is a *beam search*: the map becomes a lattice of points one camera
@@ -20,6 +20,7 @@ import numba as nb
 import numpy as np
 
 from ..hikers.simulate import DC, DR
+from .belief import Belief, Forecast
 from .flight import Airspace, Looks, Sortie, turn_time
 
 
@@ -285,30 +286,39 @@ class ShiftedPlanners:
         return best
 
 
-def plan_mission(air: Airspace, p: np.ndarray, home_cell, horizon_min: float = 180.0, drones: int = 1, already: Looks | None = None, planner: ShiftedPlanners | None = None, delay_s: float = 0.0):
+def plan_mission(air: Airspace, forecast, home_cell, horizon_min: float = 180.0, drones: int = 1, already: Looks | None = None, planner: ShiftedPlanners | None = None, delay_s: float = 0.0):
     """Plan battery after battery until ``horizon_min``.
+
+    ``forecast``: a ``Forecast``, or one heat map for someone who stays put. Each
+    flight is planned on the map for the middle of its battery, and knows only
+    about flights that were launched before it.
 
     Returns ``(sorties, maps)``. ``maps`` holds ``(minute, heat map)`` after each
     battery, for the case where nobody has been found yet.
     """
     planner = planner or ShiftedPlanners(air, home_cell)
-    p = np.asarray(p, dtype="float64")
-    count = already.count.copy() if already is not None else np.zeros(p.shape, dtype="int64")
-    left = p * air.unseen(count)
+    if not isinstance(forecast, Forecast):
+        forecast = Forecast([1.0], [np.asarray(forecast, dtype="float64")])
+    belief = Belief(air, forecast)
+    if already is not None:
+        belief.look(already.count)
     free = [delay_s] * drones
     sorties: list[Sortie] = []
     maps = []
     while True:
         d = int(np.argmin(free))
-        if free[d] + air.spec.usable_s > horizon_min * 60 + 1 or left.sum() < 1e-6:
+        if free[d] + air.spec.usable_s > horizon_min * 60 + 1 or belief.total().sum() < 1e-6:
             break
-        flight = planner.fly(p * air.next_look(count), d + 1, free[d])
+        belief.wait((free[d] + air.spec.usable_s / 2) / 60)
+        flight = planner.fly(belief.worth(), d + 1, free[d])
         if flight is None:
             break
         s, looks = flight
         sorties.append(s)
         free[d] = s.end_s + air.spec.swap_min * 60
-        count += looks.count
-        left = p * air.unseen(count)
+        belief.look(looks.count)
+        after = belief.copy()
+        after.wait(s.end_s / 60)
+        left = after.total()
         maps.append((s.end_s / 60, left / left.sum()))
     return sorties, maps

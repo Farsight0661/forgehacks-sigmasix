@@ -15,6 +15,8 @@ import numpy as np
 
 from ..config import REPO_ROOT
 from ..formats.grid import KIND_HEATMAP, Grid
+from ..hikers.simulate import SNAPSHOT_HOURS
+from ..planner.belief import Forecast
 from .features import FEATURES, TerrainFeatures
 from .rings import Rings
 
@@ -35,6 +37,14 @@ class LikelihoodModel:
         p = self.trees.predict(x).reshape(shape) * self.rings.share(start["distance_km"], subject, hours)
         p[feats.walk.lake == 1] = 0.0
         return p
+
+    def forecast(self, feats: TerrainFeatures, start: dict, subject: str, hours: float, minutes: float):
+        """The map now and at every later hour the model was trained on, far enough
+        to cover ``minutes`` of searching (24 hours missing at most)."""
+        later = [float(h) for h in SNAPSHOT_HOURS if h > hours]
+        need = next((i for i, h in enumerate(later) if h >= hours + minutes / 60), len(later) - 1) + 1
+        times = [hours, *later[:need]]
+        return Forecast(times, [self.density(feats, start, subject, h) for h in times])
 
     def predict(self, feats: TerrainFeatures, start_cell, subject: str, hours: float) -> Grid:
         p = self.density(feats, feats.from_start(start_cell), subject, hours)
