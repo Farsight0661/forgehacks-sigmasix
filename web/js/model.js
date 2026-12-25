@@ -420,6 +420,36 @@ export function drawPerson(heat, rnd) {
   return { cell: i, x: ((i % heat.cols) + 0.15 + rnd() * 0.7) * heat.step, y: (Math.floor(i / heat.cols) + 0.15 + rnd() * 0.7) * heat.step };
 }
 
+/**
+ * The opening example for the side-by-side: a typical one, not the most flattering.
+ * Out of 200 random people it takes those that no earlier flight nearly passed over,
+ * then the one whose time gap is closest to the median gap.
+ */
+export function typicalPerson(plan, rnd) {
+  const all = Array.from({ length: 200 }, () => drawPerson(plan.heat, rnd))
+    .map((who) => ({ who, a: foundAt(plan.smart, who), b: foundAt(plan.lawn, who) }))
+    .filter((q) => q.a != null && q.b != null);
+  const gaps = all.map((q) => q.b - q.a).sort((x, y) => x - y);
+  const middle = gaps[Math.floor(gaps.length / 2)];
+  const missed = (route, who, until) => {
+    let least = Infinity;
+    const q = route.points;
+    for (let i = 1; i < q.length && q[i - 1].t < until - 1; i++) {
+      const [a, b] = [q[i - 1], q[i]];
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      const u = len ? Math.max(0, Math.min(1, ((who.x - a.x) * (b.x - a.x) + (who.y - a.y) * (b.y - a.y)) / (len * len))) : 0;
+      if (a.t + (b.t - a.t) * u < until - 1) least = Math.min(least, Math.hypot(a.x + (b.x - a.x) * u - who.x, a.y + (b.y - a.y) * u - who.y));
+    }
+    return least;
+  };
+  const clear = (q, m) => [[plan.smart, q.a], [plan.lawn, q.b]].every(([p, t]) => p.routes.every((r) => missed(r, q.who, t) > m));
+  for (const metres of [180, 160, 140, 120, 0]) {
+    const fit = all.filter((q) => clear(q, metres)).sort((x, y) => Math.abs(x.b - x.a - middle) - Math.abs(y.b - y.a - middle));
+    if (fit.length && (Math.abs(fit[0].b - fit[0].a - middle) < 20 || !metres)) return fit[0].who;
+  }
+  return drawPerson(plan.heat, rnd);
+}
+
 export const foundAt = (plan, person) => (plan.seen[person.cell] < 9999 ? plan.seen[person.cell] : null);
 
 /** The whole preview pipeline for one request. */

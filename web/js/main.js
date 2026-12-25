@@ -1,9 +1,9 @@
 import { Scene } from './scene.js';
 import { drawFlat } from './flat.js';
 import { showResults } from './results.js';
-import { missionFiles, save } from './mission.js';
+import { missionFiles, save, zip } from './mission.js';
 import { fromLonLat, noteServer, requestPlan, setServer, toLonLat } from './backend.js';
-import { SUBJECTS, areaForShare, drawPerson, droneAt, foundAt, planLocally, predict, prepareTerrain, random, shareAt } from './model.js';
+import { SUBJECTS, areaForShare, drawPerson, droneAt, typicalPerson, foundAt, planLocally, predict, prepareTerrain, random, shareAt } from './model.js';
 
 const $ = (id) => document.getElementById(id);
 const phone = matchMedia('(max-width: 900px)');
@@ -62,7 +62,7 @@ function preview() {
   $('hours').style.setProperty('--at', `${((r.hours - 0.5) / 11.5) * 100}%`);
   $('hoursOut').textContent = hoursText(r.hours);
   state.heat = predict(terrain, r);
-  $('areaOut').textContent = `Likely area: ${areaForShare(state.heat, 0.9).toFixed(1)} km²`;
+  $('areaOut').textContent = `90% likely to be within ${areaForShare(state.heat, 0.9).toFixed(1)} km²`;
   if (state.view === 'plan' && !state.plan) scene?.setHeat(state.heat, r.lastSeen);
 }
 
@@ -96,32 +96,45 @@ function moveLastSeen(x, y) {
   preview();
 }
 
-for (const id of ['lat', 'lon']) {
-  $(id).addEventListener('change', () => {
-    const lat = Number($('lat').value);
-    const lon = Number($('lon').value);
-    const [x, y] = fromLonLat(terrain, lon, lat);
-    const off = !(x > 150 && y > 150 && x < terrain.width - 150 && y < terrain.height - 150);
-    $('lat').toggleAttribute('aria-invalid', off);
-    $('lon').toggleAttribute('aria-invalid', off);
-    if (off) {
-      $('lat').setAttribute('aria-invalid', 'true');
-      $('lon').setAttribute('aria-invalid', 'true');
-      return problem('That point is off this map. Use a latitude from 40.276 to 40.347 and a longitude from -105.695 to -105.602.');
-    }
-    pickHome(false);
-    moveLastSeen(x, y);
-  });
+/** Check the typed coordinates. Returns true when they are a usable spot, and moves the pin there. */
+function checkPoint(focus) {
+  const bad = (id, text) => {
+    $(id).setAttribute('aria-invalid', 'true');
+    problem(text);
+    if (focus) $(id).focus();
+    return false;
+  };
+  $('lat').removeAttribute('aria-invalid');
+  $('lon').removeAttribute('aria-invalid');
+  for (const [id, name, low, high] of [['lat', 'latitude', 40.276, 40.347], ['lon', 'longitude', -105.695, -105.602]]) {
+    const text = $(id).value.trim();
+    if (!text) return bad(id, `Type the ${name} of the last place seen, or click the map.`);
+    const v = Number(text);
+    if (Number.isNaN(v)) return bad(id, `The ${name} should be a number, such as ${id === 'lat' ? '40.31199' : '-105.64550'}.`);
+    if (v < low || v > high) return bad(id, `That ${name} is off this map. Use a number from ${low} to ${high}.`);
+  }
+  const at = fromLonLat(terrain, Number($('lon').value), Number($('lat').value));
+  const lake = terrain.lakeAt(...at);
+  if (lake) return bad('lat', `That point is in ${lake.name ?? 'a lake'}. Pick a spot on land.`);
+  problem();
+  if (Math.hypot(at[0] - state.lastSeen[0], at[1] - state.lastSeen[1]) > 3) {
+    state.lastSeen = at;
+    preview();
+  }
+  return true;
 }
+for (const id of ['lat', 'lon']) $(id).addEventListener('change', () => { pickHome(false); checkPoint(false); });
 form.addEventListener('input', (e) => { if (!['lat', 'lon'].includes(e.target.id)) preview(); });
 
 const wait = (ms) => new Promise((r) => setTimeout(r, still.matches ? 0 : ms));
 
 async function plan(e) {
   e?.preventDefault();
+  if (!checkPoint(true)) return;
   const r = read();
   if (!(r.battery >= 10 && r.battery <= 60)) {
     $('battery').setAttribute('aria-invalid', 'true');
+    $('battery').focus();
     return problem('Battery time must be from 10 to 60 minutes.');
   }
   $('battery').removeAttribute('aria-invalid');
@@ -157,12 +170,15 @@ form.addEventListener('submit', plan);
 function use(answer) {
   state.plan = answer;
   $('chip').hidden = answer.source !== 'sample';
-  state.time = 0;
-  newPerson();
+  state.time = still.matches ? 20 : 0;
+  state.only = null;
+  state.person = typicalPerson(answer, random(2026));
+  state.typical = true;
   load();
 }
 
 function newPerson() {
+  state.typical = false;
   const p = state.plan;
   const rnd = random(state.seed++);
   // Any draw is allowed, including ones the grid finds first. Only people neither flight reaches are redrawn.
@@ -181,18 +197,30 @@ function showDone() {
   $('recap').textContent = `${SUBJECTS[r.subject].label}, missing ${hoursText(r.hours)}.`;
   const facts = [
     ['Likelihood checked in 30 min', `${Math.round(shareAt(smart, 30) * 100)}%`],
-    ['Full search takes', `${Math.round(smart.end)} min`],
-    ['Search box', `${(((box.x1 - box.x0) * (box.y1 - box.y0)) / 1e6).toFixed(1)} km²`],
-    ['Height above ground', '100 m'],
+    ['Whole box searched in', `${Math.round(smart.end)} min`],
+    ['Search box area', `${(((box.x1 - box.x0) * (box.y1 - box.y0)) / 1e6).toFixed(1)} km²`],
+    ['Above the ground', '100 m'],
   ];
   $('facts').replaceChildren(...facts.map(([k, v]) => {
     const d = document.createElement('div');
     d.append(Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: v }));
     return d;
   }));
-  $('fleetList').innerHTML = smart.routes.map((_, i) => `<li><svg aria-hidden="true"><use href="#quad"/></svg>Drone ${i + 1}<small></small><i></i></li>`).join('');
+  $('fleetList').innerHTML = smart.routes.map((_, i) => `<li><button type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#quad"/></svg><span>Drone ${i + 1}</span><small></small><i></i></button></li>`).join('');
+  $('fleetHint').hidden = smart.routes.length < 2;
+  [...$('fleetList').children].forEach((li, i) => {
+    li.firstChild.onclick = () => { state.only = state.only === i ? null : i; showOnly(state.only); };
+    li.onpointerenter = () => showOnly(i);
+    li.onpointerleave = () => showOnly(state.only);
+  });
   $('source').textContent = state.plan.source === 'sample' ? 'Sample plan from the preview model in this page.' : 'Planned by the TRACE server.';
   $('doneTitle').focus({ preventScroll: true });
+}
+
+/** Show one drone's route alone, or all of them. */
+function showOnly(i) {
+  if (scene) scene.views[0].only = i;
+  [...$('fleetList').children].forEach((li, k) => li.firstChild.setAttribute('aria-pressed', state.only === k));
 }
 
 $('change').onclick = () => {
@@ -217,11 +245,15 @@ $('exportBtn').onclick = () => {
     const b = Object.assign(document.createElement('button'), { type: 'button', className: 'quiet', textContent: 'Save' });
     b.setAttribute('aria-label', `Save ${f.label}`);
     b.onclick = async () => {
-      try { await save(f); $('fileNote').textContent = `Saved ${f.name}`; } catch { $('fileNote').textContent = `${f.name} was not saved.`; }
+      try { await save(f.name, f.text); $('fileNote').textContent = `Saved ${f.name}`; } catch { $('fileNote').textContent = `${f.name} was not saved.`; }
     };
     li.append(text, b);
     return li;
   }));
+  $('saveAll').textContent = `Save all ${files.length} as a zip`;
+  $('saveAll').onclick = async () => {
+    try { await save('trace_mission.zip', zip(files)); $('fileNote').textContent = 'Saved trace_mission.zip'; } catch { $('fileNote').textContent = 'The zip was not saved.'; }
+  };
   $('files').showModal();
 };
 
@@ -240,7 +272,7 @@ $('play').onclick = () => {
   play(!state.playing);
 };
 $('scrub').oninput = () => { state.time = Number($('scrub').value); };
-$('again').onclick = () => { newPerson(); state.time = 0; drawCurve(); play(true); };
+$('again').onclick = () => { newPerson(); state.time = still.matches ? compareEnd() + 1 : 0; drawCurve(); play(!still.matches); };
 
 /** The scrub bar's backdrop: chance found so far, with battery swaps marked. */
 function drawCurve() {
@@ -268,7 +300,7 @@ function readouts() {
     $('scrub').setAttribute('aria-valuetext', `${Math.floor(t)} minutes`);
   }
   if (state.view === 'plan' && state.plan) {
-    $('nowP').textContent = `${Math.round(shareAt(state.plan.smart, t) * 100)}% chance found`;
+    $('nowP').textContent = `${Math.round(shareAt(state.plan.smart, t) * 100)}% chance found by now`;
     [...$('fleetList').children].forEach((li, i) => {
       const at = droneAt(state.plan.smart.routes[i], t, state.plan.request.battery);
       li.querySelector('small').textContent = at.state === 'flying' ? `Battery ${Math.round(at.battery * 100)}%` : at.state === 'swapping' ? 'Swapping battery' : 'Landed';
@@ -276,7 +308,7 @@ function readouts() {
     });
   }
   if (state.view === 'compare' && state.plan) {
-    $('nowP').textContent = 'since launch';
+    $('nowP').textContent = state.typical ? 'Typical example' : 'Random person';
     const a = foundAt(state.plan.smart, state.person);
     const b = foundAt(state.plan.lawn, state.person);
     const show = (el, found, plan) => {
@@ -294,10 +326,12 @@ function readouts() {
       const both = a != null && b != null && t >= Math.max(a, b);
       const gap = Math.floor(b) - Math.floor(a);
       if (both) text = gap > 0 ? `TRACE found them ${gap} min sooner` : gap < 0 ? `The grid found them ${-gap} min sooner this time` : 'Both found them in the same minute';
-      else text = a === first ? 'TRACE found them first' : 'The grid found them first this time';
+      else text = a === first ? `TRACE found them first. Grid still searching, ${Math.floor(t) - Math.floor(a)} min behind` : `The grid found them first this time. TRACE still searching, ${Math.floor(t) - Math.floor(b)} min behind`;
       if (t >= compareEnd() && !both) text = a === first ? 'Only TRACE found them' : 'Only the grid found them';
     }
     if ($('verdict').textContent !== text) $('verdict').textContent = text;
+    const spoken = text.split('. ')[0]; // screen readers hear each change once, not every minute
+    if ($('said').textContent !== spoken) $('said').textContent = spoken;
   }
 }
 
@@ -309,31 +343,35 @@ function load() {
   if (!scene) return;
   const v = state.view;
   if (v === 'home') {
-    scene.views = [scene.views[0]];
+    clearSecond();
+    scene.views[0].only = null;
     scene.views[0].rect = [0, 0, 1, 1];
     scene.setHeat(state.hero.heat, state.hero.request.lastSeen, { instant: true });
     scene.setPlan(0, state.hero.smart);
     scene.setBox(null);
     scene.views[0].droneSize = 76;
-    scene.views[0].next = 0.01;
+    Object.assign(scene.views[0], { next: 0.01, sparse: true });
   }
   if (v === 'plan') {
     clearSecond();
-    scene.views[0].next = 10;
+    Object.assign(scene.views[0], { next: 10, sparse: false });
     scene.views[0].rect = [0, 0, 1, 1];
     scene.views[0].droneSize = phone.matches ? 40 : 54;
     scene.setPlan(0, state.plan?.smart ?? null);
+    scene.views[0].only = state.plan ? state.only : null;
     scene.setHeat(state.plan?.heat ?? state.heat, state.plan?.request.lastSeen ?? state.lastSeen);
     scene.setBox(state.plan?.box ?? null);
   }
   if (v === 'compare') {
     scene.setHeat(state.plan.heat, state.plan.request.lastSeen);
-    scene.setPlan(0, state.plan.smart);
-    scene.setPlan(1, state.plan.lawn);
+    // Drawn on the ground here, so a line that misses someone looks like a miss.
+    scene.setPlan(0, state.plan.smart, { alt: 22 });
+    scene.setPlan(1, state.plan.lawn, { alt: 22 });
+    scene.views[0].only = null;
     const tall = phone.matches;
     scene.views[0].rect = tall ? [0, 0, 1, 0.46] : [0, 0, 0.5, 1];
     scene.views[1].rect = tall ? [0, 0.46, 1, 0.54] : [0.5, 0, 0.5, 1];
-    for (const k of scene.views) Object.assign(k, { droneSize: tall ? 34 : 48, next: 5 });
+    for (const k of scene.views) Object.assign(k, { droneSize: tall ? 34 : 48, next: 5, sparse: false });
     scene.setBox(state.plan.box);
   }
   $('player').hidden = !(state.plan && (v === 'plan' || v === 'compare'));
@@ -358,7 +396,7 @@ function aim(seconds) {
   const cy = box ? (box.y0 + box.y1) / 2 : y;
   if (state.view === 'home') scene.look({ x: x - 250, y: y - 100, distance: phone.matches ? 7600 : 5600, tilt: 1.02, heading: 0.55, seconds, shift: phone.matches ? [0, -0.2] : [0.19, 0.03] });
   if (state.view === 'plan') scene.look({ x: cx, y: cy, distance: Math.min(13500, size * (phone.matches ? 2.3 : 2.0) * Math.max(1, 1.25 / landscape())), tilt: 0.62, heading: 0.25, seconds, shift: phone.matches ? [0, 0] : [180 / scene.w, -0.03] });
-  if (state.view === 'compare') scene.look({ x: cx, y: cy, distance: Math.min(14500, size * (phone.matches ? 2.3 : 2.45)), tilt: 0.5, heading: 0, seconds, shift: [0, phone.matches ? 0 : -0.01] });
+  if (state.view === 'compare') scene.look({ x: cx, y: cy, distance: Math.min(14500, size * (phone.matches ? 2.2 : 2.3)), tilt: 0.16, heading: 0, seconds, shift: [0, phone.matches ? 0 : -0.01] });
 }
 
 function go() {
@@ -375,12 +413,11 @@ function go() {
   document.title = { home: 'TRACE drone search planner', plan: 'Plan a search, TRACE', compare: 'Compare, TRACE', results: 'Results, TRACE' }[want];
   scrollTo(0, 0);
   if (want === 'compare' && !state.plan) {
-    state.plan = planLocally(terrain, read());
-    newPerson();
+    use(planLocally(terrain, read()));
     showDone();
   }
   if (want === 'plan') preview();
-  if (want === 'compare') state.time = 0;
+  if (want === 'compare') state.time = still.matches ? compareEnd() + 1 : 0;
   $('speed').value = want === 'compare' ? '5' : '1';
   scene?.resize();
   load();
@@ -470,14 +507,14 @@ function drawPins() {
     if (v.plan && (home || state.view === 'plan')) {
       v.plan.routes.forEach((route, k) => {
         const at = droneAt(route, v.time, r.battery);
-        if (at.state === 'flying') add(`drone${k}`, 'pin-drone', home ? `Drone ${k + 1}` : `Drone ${k + 1}, ${Math.round(at.battery * 100)}%`, [at.x, at.y], 100);
+        if (at.state === 'flying' && (v.only == null || v.only === k)) add(`drone${k}`, 'pin-drone', home ? `Drone ${k + 1}` : `Drone ${k + 1}, ${Math.round(at.battery * 100)}%`, [at.x, at.y], 100);
       });
     }
     if (!home && plan) add('box', 'pin-box', 'Search box', [plan.box.x0 + 60, plan.box.y1 - 60]);
     for (const l of lakes) {
       const p = scene.project(v, l.x, l.y);
       const w = l.name.length * 7.5;
-      const room = p && p.x > box.x + left + 8 && p.x + w < box.x + box.w && p.y > box.y + 60 && p.y < box.y + box.h - 110
+      const room = p && p.x > box.x + left + 8 && p.x + w < box.x + box.w && p.y > box.y + 60 && p.y < box.y + box.h - (side ? 84 : 110)
         && !(home && p.x < box.w * 0.45) && taken.every((q) => p.x > q[2] || p.x + w < q[0] || p.y > q[3] || p.y + 16 < q[1]);
       if (room && dist < 14600) { pin(`${i}${l.name}`, 'pin-lake', l.name, [l.x, l.y], v); taken.push([p.x - 6, p.y - 6, p.x + w + 6, p.y + 22]); }
     }

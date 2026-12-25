@@ -57,7 +57,7 @@ const terrainFragment = `
     col = mix(col, NEON, ink);
     col += NEON * major * .10 * contourOn * (1. - a);
 
-    col = mix(col, vec3(.90,.88,.80), m.g * .78 * trailOn);
+    col = mix(col, vec3(.90,.84,.68), m.g * .8 * trailOn);
 
     vec2 e = min(vP.xz - box.xy, box.zw - vP.xz);
     float inside = min(e.x, e.y);
@@ -76,31 +76,53 @@ const terrainFragment = `
 
 const pathVertex = `
   attribute vec3 other; attribute float side, end, t, d;
-  uniform vec2 size; uniform float width;
-  varying float vT, vD, vS;
+  uniform vec2 size; uniform float width, leg;
+  varying float vT, vD, vS, vW;
   void main(){
     vec4 a = projectionMatrix * modelViewMatrix * vec4(position,1.);
     vec4 b = projectionMatrix * modelViewMatrix * vec4(other,1.);
     vec2 pa = a.xy / a.w * size, pb = b.xy / max(b.w,.001) * size;
+    // Flights on earlier batteries shrink to a thin grey thread.
+    float w = t < leg - .001 ? width * .4 : width;
     vec2 dir = normalize((pb - pa) * end + 1e-6);
-    vec2 off = vec2(-dir.y, dir.x) * side * width - dir * end * width * .5;
+    vec2 off = vec2(-dir.y, dir.x) * side * w - dir * end * w * .5;
     a.xy += off / size * a.w; a.z -= .00012 * a.w;
-    vT = t; vD = d; vS = side; gl_Position = a; }`;
+    vT = t; vD = d; vS = side; vW = w; gl_Position = a; }`;
 
 const pathFragment = `
   precision highp float;
-  varying float vT, vD, vS; uniform float time, width, next, spacing; uniform vec3 color;
+  varying float vT, vD, vS, vW; uniform float time, leg, next, spacing; uniform vec3 color;
   void main(){
-    float across = abs(vS) * width;
-    float core = 1. - smoothstep(width * .5 - .6, width * .5 + .6, across);
+    float old = step(vT, leg - .001);
+    float across = abs(vS) * vW;
+    float core = max(old, 1. - smoothstep(vW * .5 - .6, vW * .5 + .6, across));
     float ahead = step(time, vT);
     float gap = step(.5, fract(vD / spacing));
     float a = ahead > .5 ? .85 * gap * (1. - smoothstep(next * .4, next, vT - time)) : 1.;
-    vec3 c = mix(vec3(.02,.035,.04), mix(color, vec3(.50,.56,.57), smoothstep(12., 45., time - vT)), core);
+    vec3 c = mix(vec3(.02,.035,.04), mix(color, vec3(.37,.43,.44), old), core);
     a *= mix(.85, 1., core);
     if (a < .02) discard;
     gl_FragColor = vec4(c, a);
   }`;
+
+// Small arrowheads that ride the line and show which way the drone flew.
+const arrowVertex = `
+  attribute vec3 other; attribute vec2 corner; attribute float t, n;
+  uniform vec2 size; uniform float width, leg, time, every;
+  varying float vShade;
+  void main(){
+    vec4 a = projectionMatrix * modelViewMatrix * vec4(position,1.);
+    vec4 b = projectionMatrix * modelViewMatrix * vec4(other,1.);
+    vec2 dir = normalize(b.xy / b.w * size - a.xy / a.w * size + 1e-6);
+    float outer = step(1.5, abs(corner.x));
+    vec2 c = corner; c.x -= sign(c.x) * outer;
+    float show = step(leg, t) * step(t, time) * step(mod(n, every), .5);
+    vec2 off = (dir * c.x + vec2(-dir.y, dir.x) * c.y) * width * mix(2.3, 3.5, outer) * show;
+    a.xy += off / size * a.w; a.z -= mix(.00030, .00020, outer) * a.w;
+    vShade = outer; gl_Position = a; }`;
+const arrowFragment = `
+  precision highp float; varying float vShade;
+  void main(){ gl_FragColor = vec4(mix(vec3(1.), vec3(.02,.035,.04), vShade), 1.); }`;
 
 export class Scene {
   constructor(canvas, terrain) {
@@ -118,6 +140,11 @@ export class Scene {
     this.camera = new THREE.PerspectiveCamera(34, 1, 60, 40000);
     this.controls = new OrbitControls(this.camera, canvas);
     Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.1, maxPolarAngle: 1.36, minDistance: 1100, maxDistance: 15000, zoomToCursor: true });
+    this.controls.listenToKeyEvents(canvas);
+    canvas.addEventListener('keydown', (e) => {
+      const by = { '+': 0.85, '=': 0.85, '-': 1.18 }[e.key];
+      if (by && this.controls.enabled) this.camera.position.sub(this.controls.target).multiplyScalar(by).add(this.controls.target);
+    });
     this.views = [{ plan: null, time: 0, rect: [0, 0, 1, 1] }];
     this.layers = { heat: true, contours: true, paths: true, trails: true };
     this.ray = new THREE.Raycaster();
@@ -179,7 +206,7 @@ export class Scene {
     g.fillStyle = '#f00';
     for (const l of t.lakes) { g.beginPath(); trace(l.ring); g.fill(); }
     strokes(t.roads, '#0f0', 15);
-    strokes(t.trails, '#0f0', 9, [38, 24]);
+    strokes(t.trails, '#0f0', 7.5, [9, 19]);
     const tex = new THREE.CanvasTexture(c);
     tex.flipY = false;
     tex.anisotropy = 8;
@@ -210,14 +237,14 @@ export class Scene {
   height(x, y) { return this.terrain.elevation(x, y) * LIFT; }
 
   /** Load a plan into a view: its searched-cells picture, its lines and its drones. */
-  setPlan(index, plan, { color = 0xffffff } = {}) {
+  setPlan(index, plan, { color = 0xffffff, alt = FLIGHT.agl } = {}) {
     const view = (this.views[index] ??= { rect: [0, 0, 1, 1], time: 0 });
     if (view.group) {
       this.scene.remove(view.group);
       view.group.traverse((o) => o.geometry?.dispose());
       view.seen?.dispose();
     }
-    Object.assign(view, { plan, group: null, seen: null, drones: [] });
+    Object.assign(view, { plan, alt, group: null, seen: null, drones: [], arrows: [] });
     if (!plan) return;
     // A finer grid than the maths uses, so the searched strip has smooth edges.
     const step = 24;
@@ -229,8 +256,10 @@ export class Scene {
     view.seen.needsUpdate = true;
     view.group = new THREE.Group();
     view.paths = plan.routes.map((r) => {
-      const mesh = this.buildPath(r, color);
-      view.group.add(mesh);
+      const mesh = this.buildPath(r, color, alt);
+      const arrows = this.buildArrows(r, alt, mesh.material.uniforms);
+      view.group.add(mesh, arrows);
+      view.arrows.push(arrows);
       return mesh;
     });
     view.drones = plan.routes.map(() => {
@@ -241,11 +270,47 @@ export class Scene {
     this.scene.add(view.group);
   }
 
-  buildPath(route, color) {
+  buildArrows(route, metres, shared) {
+    const q = route.points;
+    const lift = metres * LIFT;
+    const position = [], other = [], corner = [], t = [], n = [];
+    let count = 0;
+    let since = 120;
+    for (let i = 1; i < q.length; i++) {
+      const a = q[i - 1];
+      const b = q[i];
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      for (let s = 240 - since; s < len; s += 240) {
+        const at = (m) => { const u = Math.min(1, m / len); const x = a.x + (b.x - a.x) * u; const y = a.y + (b.y - a.y) * u; return [x, this.height(x, y) + lift, y]; };
+        const here = at(s);
+        const there = [here[0] + ((b.x - a.x) / len) * 30, here[1], here[2] + ((b.y - a.y) / len) * 30];
+        // Two triangles: a dark one behind (corner x beyond 1.5) and a white one on top.
+        for (const c of [[-1.8, -0.9], [2.1, 0], [-1.8, 0.9], [-0.8, -0.9], [1.1, 0], [-0.8, 0.9]]) {
+          position.push(...here);
+          other.push(...there);
+          corner.push(...c);
+          t.push(a.t + (b.t - a.t) * (s / len));
+          n.push(count);
+        }
+        count++;
+      }
+      since = (since + len) % 240;
+    }
+    const geo = new THREE.BufferGeometry();
+    for (const [name, arr, k] of [['position', position, 3], ['other', other, 3], ['corner', corner, 2], ['t', t, 1], ['n', n, 1]]) geo.setAttribute(name, new THREE.Float32BufferAttribute(arr, k));
+    const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+      vertexShader: arrowVertex, fragmentShader: arrowFragment, side: THREE.DoubleSide, uniforms: { ...shared, every: { value: 2 } },
+    }));
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 3;
+    return mesh;
+  }
+
+  buildPath(route, color, metres) {
     const pts = [];
     let run = 0;
     const q = route.points;
-    const alt = FLIGHT.agl * LIFT;
+    const alt = metres * LIFT;
     for (let i = 0; i < q.length; i++) {
       const a = q[Math.max(0, i - 1)];
       const b = q[i];
@@ -282,7 +347,7 @@ export class Scene {
     geo.setIndex(new THREE.BufferAttribute(index, 1));
     const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
       vertexShader: pathVertex, fragmentShader: pathFragment, transparent: true, side: THREE.DoubleSide, depthWrite: false,
-      uniforms: { size: { value: new THREE.Vector2(1, 1) }, width: { value: 4 }, time: { value: 0 }, next: { value: 8 }, spacing: { value: 80 }, color: { value: new THREE.Color(color) } },
+      uniforms: { size: { value: new THREE.Vector2(1, 1) }, width: { value: 4 }, time: { value: 0 }, leg: { value: 0 }, next: { value: 8 }, spacing: { value: 80 }, color: { value: new THREE.Color(color) } },
     }));
     mesh.frustumCulled = false;
     mesh.renderOrder = 2;
@@ -401,18 +466,23 @@ export class Scene {
       u.time.value = v.time;
       for (const o of this.views) if (o.group) o.group.visible = o === v;
       if (v.group) {
-        for (const p of v.paths) {
-          p.visible = L.paths;
+        const reach = this.camera.position.distanceTo(this.controls.target);
+        v.paths.forEach((p, k) => {
+          p.visible = v.arrows[k].visible = L.paths && (v.only == null || v.only === k);
+          const back = v.plan.routes[k].swaps.reduce((m, s) => (s.to <= v.time ? s.to : m), 0);
+          p.material.uniforms.leg.value = back;
+          v.arrows[k].material.uniforms.every.value = Math.max(1, Math.round((reach / (v.sparse ? 1100 : 2600)) * (900 / r.h)));
           p.material.uniforms.size.value.set(r.w / 2, r.h / 2);
           p.material.uniforms.width.value = r.w < 500 ? 2.6 : 3.6;
           p.material.uniforms.time.value = v.time;
           p.material.uniforms.next.value = v.next ?? 8;
-          p.material.uniforms.spacing.value = Math.max(40, this.camera.position.distanceTo(this.controls.target) / 55);
-        }
+          p.material.uniforms.spacing.value = Math.max(40, reach / 55);
+        });
         v.plan.routes.forEach((route, i) => {
           const at = droneAt(route, v.time, battery);
           const d = v.drones[i];
-          d.position.set(at.x, this.height(at.x, at.y) + FLIGHT.agl * LIFT, at.y);
+          d.position.set(at.x, this.height(at.x, at.y) + v.alt * LIFT, at.y);
+          d.visible = v.only == null || v.only === i;
           const dist = this.camera.position.distanceTo(d.position);
           d.scale.setScalar((dist * 0.62 * (v.droneSize ?? 46)) / r.h);
           if (at.state === 'flying') d.rotation.y = -at.heading;

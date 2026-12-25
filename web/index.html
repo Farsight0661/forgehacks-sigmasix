@@ -73,15 +73,15 @@
         <li><svg viewBox="0 0 120 80" aria-hidden="true"><g class="h"><rect x="12" y="44" width="16" height="16" opacity=".25"/><rect x="30" y="44" width="16" height="16" opacity=".5"/><rect x="48" y="44" width="16" height="16"/><rect x="66" y="44" width="16" height="16" opacity=".75"/><rect x="30" y="26" width="16" height="16" opacity=".25"/><rect x="48" y="26" width="16" height="16" opacity=".7"/><rect x="66" y="26" width="16" height="16"/><rect x="84" y="26" width="16" height="16" opacity=".6"/><rect x="66" y="8" width="16" height="16" opacity=".45"/><rect x="84" y="8" width="16" height="16" opacity=".85"/></g></svg>
           <h3>A trained model scores the ground</h3><p>TRACE's own model learns from thousands of simulated lost hikers on real terrain, then rates every square of the map.</p></li>
         <li><svg viewBox="0 0 120 80" aria-hidden="true"><path class="r" d="M14 66 34 48l18 8 16-22 18 4 18-24"/><use href="#quad" x="88" y="0" width="30" height="30"/></svg>
-          <h3>Drones fly the likeliest ground first</h3><p>Each route stays 100 metres above the slopes, returns for battery swaps and saves as a mission file for QGroundControl.</p></li>
+          <h3>Drones fly the likeliest ground first</h3><p>Each route stays at least 100 metres above the slopes, returns for battery swaps and saves as a mission file for QGroundControl.</p></li>
       </ol>
     </div>
   </div>
 
-  <div class="band blaze">
+  <div class="band paper">
     <div class="wrap split">
-      <div><h2>The same planner can inspect power lines and roads</h2>
-        <p>Swap the likelihood map for a corridor and TRACE plans a flight along it, terrain clearance and battery swaps included. The picture shows Bear Lake Road.</p></div>
+      <div><h2>Next: inspecting power lines and roads</h2>
+        <p>The terrain clearance and battery planning would carry over. The likelihood map would become a corridor to follow, like Bear Lake Road shown here. This is not built yet.</p></div>
       <canvas id="corridor" class="flat" role="img" aria-label="Contour map with Bear Lake Road highlighted as an inspection route"></canvas>
     </div>
   </div>
@@ -123,7 +123,7 @@
       <h1 id="doneTitle" tabindex="-1"></h1>
       <p class="recap"><span id="recap"></span> <button type="button" class="text" id="change">Change</button></p>
       <dl class="facts" id="facts"></dl>
-      <h2>Drones</h2>
+      <h2>Drones</h2><p class="hint" id="fleetHint">Pick one to see its route alone</p>
       <ul class="fleet" id="fleetList"></ul>
       <a class="go" href="#compare">Compare with a grid sweep</a>
       <button type="button" class="quiet" id="exportBtn">Save mission files</button>
@@ -135,7 +135,7 @@
     <button type="button" data-layer="heat" aria-pressed="true">Likelihood</button><button type="button" data-layer="paths" aria-pressed="true">Flights</button><button type="button" data-layer="trails" aria-pressed="true">Trails</button><button type="button" data-layer="contours" aria-pressed="true">Contours</button><button type="button" id="tilt">Top view</button>
   </div>
   <div class="legend" aria-label="Map key">
-    <span class="ramp"><i></i>Likelihood, low to high</span><span><i class="k-line"></i>Elevation, 40 m</span><span><i class="k-trail"></i>Trail or road</span><span><i class="k-seen"></i>Searched</span><span><i class="k-path"></i>Flown</span><span><i class="k-ahead"></i>Still to fly</span>
+    <span class="ramp"><i></i>Likelihood, low to high</span><span><i class="k-line"></i>Elevation, 40 m</span><span><i class="k-trail"></i>Trail or road</span><span class="after"><i class="k-seen"></i>Searched</span><span class="after"><i class="k-path"></i>Flown, this battery</span><span class="after"><i class="k-ahead"></i>Next 10 min</span>
   </div>
 </section>
 
@@ -144,7 +144,7 @@
   <h1 class="sr">Compare the TRACE plan with a grid sweep</h1>
   <div class="side a" id="sideA"><h2>TRACE plan</h2><p class="clock"></p><p class="state"></p></div>
   <div class="side b" id="sideB"><h2>Lawnmower grid</h2><p class="clock"></p><p class="state"></p></div>
-  <p class="verdict" id="verdict" role="status"></p>
+  <p class="verdict" id="verdict"></p><p class="sr" id="said" role="status"></p>
 </section>
 
 <!-- Playback, shared by Plan and Compare -->
@@ -174,7 +174,7 @@
 </section>
 </main>
 
-<dialog id="files" aria-labelledby="filesT"><form method="dialog"><h2 id="filesT">Save mission files</h2><p>One file for each battery. Open it in QGroundControl with Plan, then Open.</p><ul id="fileList"></ul><p class="hint" id="fileNote" role="status"></p><button class="quiet" value="close">Close</button></form></dialog>
+<dialog id="files" aria-labelledby="filesT"><form method="dialog"><h2 id="filesT">Save mission files</h2><p>One file for each battery. Open it in QGroundControl with Plan, then Open.</p><p class="acts"><button type="button" class="go" id="saveAll"></button><button class="quiet" value="close">Close</button></p><p class="hint" id="fileNote" role="status"></p><ul id="fileList"></ul></form></dialog>
 
 <script type="module" src="js/main.js"></script>
 </body>
