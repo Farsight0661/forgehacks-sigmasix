@@ -283,6 +283,7 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap
 .grp p + p::before { --c: var(--ink); }
 .grp p + p + p::before { --c: #87969a; }
 .note { margin-top: 24px; max-width: 68ch; }
+#resLead { font-size: 21px; font-weight: 700; }
 .grp p span { padding-top: 4px; white-space: nowrap; }
 .cols { margin-top: 56px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 48px; }
 .cols p { margin-top: 10px; color: var(--soft); max-width: 36em; }

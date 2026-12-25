@@ -4,7 +4,7 @@ import { showResults } from './results.js';
 import { missionFiles, save, zip } from './mission.js';
 import { Pace } from './pace.js';
 import { fromLonLat, loadForest, noteServer, openShelf, requestPlan, savedPlan, setServer, shelfSize, toLonLat, usingServer } from './backend.js';
-import { SUBJECTS, areaForHalf, drawPerson, droneAt, foundAt, pickExample, planLocally, predict, prepareTerrain, random, range, rangeAt, shareAt } from './model.js';
+import { SUBJECTS, areaForHalf, drawPerson, droneAt, foundAt, pickExample, planLocally, predict, prepareTerrain, random, rangeAt, shareAt } from './model.js';
 
 const $ = (id) => document.getElementById(id);
 const phone = matchMedia('(max-width: 900px)');
@@ -202,7 +202,7 @@ function use(answer) {
 /** Compare's opening person, and the odds that go with this pair of plans. */
 // The lawnmower view shows the whole map, so its person has to be further off to keep the pins apart.
 function example() {
-  Object.assign(state, pickExample(state.plan, rival(), random(2026), rivalKey() === 'lawn' ? 1500 : 300));
+  Object.assign(state, pickExample(state.plan, rival(), random(2026), rivalKey() === 'lawn' ? 1500 : 800));
   state.typical = true;
 }
 
@@ -426,15 +426,19 @@ function load() {
 /** Say which search pattern is on the right, and offer the other when there is one. */
 function showRival() {
   const key = rivalKey();
-  const { alone, both, other, otherOnce, lead } = state.odds;
+  const { alone, both, other, lead } = state.odds;
   const [a, b, o] = [alone, both, other].map((v) => Math.round(v * 100));
   const { short } = RIVALS[key];
   // With few people found by both, the time between them is mostly chance, so leave it out.
   const speed = b < 10 ? '' : Math.abs(lead) < 1 ? ' (about equally fast)' : ` (${lead > 0 ? 'TRACE' : `the ${short}`} typically ${Math.round(Math.abs(lead))} min sooner)`;
   $('assume').textContent = `Of 100 simulated people here, only TRACE finds ${a}, only the ${short} finds ${o}, both find ${b}${speed}, and neither finds ${100 - a - b - o}.`;
   const { smart, horizon } = state.plan;
-  const found = (p) => range(shareAt(p, horizon, p.byMinuteLow), shareAt(p, horizon));
-  if (smart.byMinuteLow) $('assume').textContent = `Of 100 simulated people here, TRACE finds ${found(smart)} and the ${short} ${found(rival())}. Only the ${short} finds ${range(Math.min(other, otherOnce), Math.max(other, otherOnce))}. ${RANGE} The replay uses the high end.`;
+  if (smart.byMinuteLow) {
+    const [low, lowOther] = [smart, rival()].map((p) => Math.round(shareAt(p, horizon, p.byMinuteLow) * 100));
+    const gap = low - lowOther;
+    const lows = Math.abs(gap) < 2 ? 'they are about level' : `${gap > 0 ? 'TRACE' : `the ${short}`} finds ${Math.abs(gap)} more`;
+    $('assume').textContent = `Of 100 simulated people here, TRACE finds ${rangeAt(smart, horizon).slice(0, -1)}, the ${short} ${rangeAt(rival(), horizon).slice(0, -1)}. This replay uses the high end. At the low end ${lows}.`;
+  }
   $('sideB').querySelector('h2').textContent = RIVALS[key].name;
   $('rivals').hidden = !state.plan.square || !state.plan.lawn;
   for (const b of $('rivals').children) b.setAttribute('aria-pressed', b.dataset.rival === key);
@@ -662,16 +666,16 @@ async function drawHome() {
     const d = document.createElement('div');
     const c = Object.assign(document.createElement('canvas'), { className: 'flat' });
     c.setAttribute('role', 'img');
-    c.setAttribute('aria-label', `${name} after 30 minutes`);
+    c.setAttribute('aria-label', `${name} after 60 minutes`);
     const t = document.createElement('p');
-    t.append(Object.assign(document.createElement('span'), { textContent: name }), Object.assign(document.createElement('b'), { textContent: rangeAt(plan, 30) }));
+    t.append(Object.assign(document.createElement('span'), { textContent: name }), Object.assign(document.createElement('b'), { textContent: rangeAt(plan, 60) }));
     d.append(c, t);
-    requestAnimationFrame(() => drawFlat(c, terrain, { centre: lastSeen, span: 6400, heat: p.heat, seen: plan.seen, time: 30, routes: plan.routes, minor: 0.3, points: [{ at: lastSeen }] }));
+    requestAnimationFrame(() => drawFlat(c, terrain, { centre: lastSeen, span: 6400, heat: p.heat, seen: plan.seen, time: 60, routes: plan.routes, minor: 0.3, points: [{ at: lastSeen }] }));
     return d;
   }));
   $('pairNote').textContent = p.smart.stats
-    ? 'Chance of having found the person 30 minutes after launch, if the trained model\'s map is right. Grey ground has been searched. One drone, simulated search.' + (p.smart.byMinuteLow ? ` ${RANGE}` : '')
-    : 'Share of the likelihood checked 30 minutes after launch. Grey ground has been searched. Sample plan, simulated search.';
+    ? 'Chance of having found the person 1 hour after launch, if the trained model\'s map is right. Grey ground has been searched. One drone, simulated search.' + (p.smart.byMinuteLow ? ` ${RANGE}` : '')
+    : 'Share of the likelihood checked 1 hour after launch. Grey ground has been searched. Sample plan, simulated search.';
   requestAnimationFrame(() => drawFlat($('corridor'), terrain, { centre: [5900, 3500], span: 5000, corridor: terrain.roads, minor: 0.4 }));
 }
 

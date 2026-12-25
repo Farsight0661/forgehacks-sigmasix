@@ -447,16 +447,15 @@ export function drawPerson(heat, rnd) {
  * someone, the example is one of those; otherwise it is someone both find. Either way it
  * is the person nearest that group's median times, and at least `apart` metres from the last-seen point.
  */
-export function pickExample(plan, other, rnd, apart = 300) {
+export function pickExample(plan, other, rnd, apart = 800) {
   const everyone = Array.from({ length: 4000 }, () => drawPerson(plan.heat, rnd))
     .map((who) => ({ who, a: foundAt(plan.smart, who), b: foundAt(other, who) }));
   const alone = everyone.filter((q) => q.a != null && q.b == null);
   const both = everyone.filter((q) => q.a != null && q.b != null);
   const otherAlone = everyone.filter((q) => q.a == null && q.b != null);
-  const once = everyone.filter((q) => foundAt(plan.smart, q.who, true) == null && foundAt(other, q.who, true) != null);
   const middle = (list) => [...list].sort((x, y) => x - y)[list.length >> 1];
   const odds = {
-    alone: alone.length / 4000, both: both.length / 4000, other: otherAlone.length / 4000, otherOnce: once.length / 4000,
+    alone: alone.length / 4000, both: both.length / 4000, other: otherAlone.length / 4000,
     lead: both.length ? middle(both.map((q) => q.b - q.a)) : 0,
   };
   const [sx, sy] = plan.request.lastSeen;
@@ -516,22 +515,19 @@ function looksAt(plan, { x, y }) {
   return times.sort((p, q) => p - q);
 }
 
-const answers = new WeakMap(); // plan, then person, to the minutes they are in view
+const answers = new WeakMap(); // plan, then person, to the minute found
 
-/**
- * The minute a plan finds a person, or null. Real plans can fly over someone and miss them.
- * With `once`, someone under trees who is missed on the first pass is never found.
- */
-export function foundAt(plan, person, once = false) {
+/** The minute a plan finds a person, or null. Real plans can fly over someone and miss them, with a new chance each pass. */
+export function foundAt(plan, person) {
   if (!plan.spotChance) return plan.seen[person.cell] < 9999 ? plan.seen[person.cell] : null;
   if (!answers.has(plan)) answers.set(plan, new WeakMap());
   const known = answers.get(plan);
-  if (!known.has(person)) known.set(person, looksAt(plan, person));
-  // The same luck for every plan, as in scripts/run_benchmark.py.
-  const chance = plan.spotChance(person.x, person.y);
-  const misses = Math.floor(Math.log(person.luck) / Math.log(1 - chance));
-  if (once && misses && chance === FLIGHT.seeTrees) return null;
-  return known.get(person)[misses] ?? null;
+  if (!known.has(person)) {
+    // The same luck for every plan, as in scripts/run_benchmark.py.
+    const misses = Math.floor(Math.log(person.luck) / Math.log(1 - plan.spotChance(person.x, person.y)));
+    known.set(person, looksAt(plan, person)[misses] ?? null);
+  }
+  return known.get(person);
 }
 
 /** The whole preview pipeline for one request. */

@@ -32,7 +32,21 @@ export function showResults(b) {
   $('resRange').hidden = !once;
 
   $('resHow').textContent = `We placed simulated lost people in ${b.parks.length} parks the model had never seen and searched for them with each method. An expanding square is a standard pattern that spirals out from the last place seen. The lawnmower grid sweeps the whole map. Of the searches TRACE or the square solved, the square was first in ${pct(main.slower_share_vs_expanding_square)}${once ? ', at the high end of the range' : ''}.`;
-  $('resWhy').textContent = `About half from the route planner and half from the trained model. An expanding square finds ${words('expanding_square')}. Our planner with a simple map based only on distance finds ${words('smart_rings')}. The trained model lifts that to ${words('smart')}. The model's part depends on our walking rules: with people who linger on steep ground, it only lifts ${words('smart_rings', 'old_walkers')} to ${words('smart', 'old_walkers')}.`;
+  const ends = once ? [['low', once], ['high', main]] : [['', main]];
+  const points = (v) => `${v} point${Math.abs(v) === 1 ? '' : 's'}`;
+  const whole = (v) => Math.round(v * 100);
+  $('resLead').hidden = !once;
+  if (once) {
+    const lead = ends.map(([, e]) => {
+      const { times_as_many_found_end: times, range95_end: [least, most] } = e.smart_vs.expanding_square;
+      return least <= 1 && most >= 1 ? 'about the same number as' : `${times.toFixed(1)} times as many as`;
+    });
+    $('resLead').textContent = `Counted the same way, TRACE finds ${lead[0]} the square at the low end, and ${lead[1]} the square at the high end.`;
+  }
+  $('resWhy').textContent = `We also tested our route planner without the trained model, using a simple map based only on distance. ${ends.map(([name, e]) => {
+    const [square, planner, trace] = ['expanding_square', 'smart_rings', 'smart'].map((k) => whole(e.found_end[k]));
+    return `${name ? `At the ${name} end, ` : ''}TRACE is ${trace === square ? 'level with' : `${points(Math.abs(trace - square))} ${trace > square ? 'ahead of' : 'behind'}`} the square: ${planner - square} from the planner and ${trace - planner} from the model.`;
+  }).join(' ')} The model's part depends on our walking rules. With people who linger on steep ground, it is ${ends.map(([name, e]) => `${points(whole(e.old_walkers.smart) - whole(e.old_walkers.smart_rings))}${name ? ` at the ${name} end` : ''}`).join(' and ')}.`;
   $('resLimits').textContent = `No real search has been tested. The model learned from the same kind of simulated walking it is tested on. In the hardest check, with people who linger on steep ground, TRACE found ${words('smart', 'old_walkers')} and the square ${words('expanding_square', 'old_walkers')}. With another change in behaviour, it was ${words('smart', 'different_behaviour')} and ${words('expanding_square', 'different_behaviour')}. The test assumes people stay put, and a camera that spots ${pct(FLIGHT.seeOpen)} of them in the open and ${pct(FLIGHT.seeTrees)} under trees on each pass. Around Bear Lake, the model keeps long-missing hikers closer in than the simulation does.`;
   $('resDrone').hidden = !once;
 
