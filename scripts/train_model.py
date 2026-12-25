@@ -2,7 +2,7 @@
 
     python scripts/train_model.py
 
-For many random cases in the eight training parks, thousands of simulated
+For many random cases in the seven training parks, thousands of simulated
 people walk away from the last-seen point. The model learns how many end up in
 each map cell. The validation park picks how long to train. Test parks are not
 touched here; see scripts/evaluate_model.py.

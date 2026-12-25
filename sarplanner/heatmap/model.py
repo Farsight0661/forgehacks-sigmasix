@@ -1,6 +1,6 @@
 """The trained likelihood model: gradient-boosted trees that score every cell.
 
-Trained by ``scripts/train_model.py`` on simulated lost people in eight parks.
+Trained by ``scripts/train_model.py`` on simulated lost people in seven parks.
 Give it a terrain grid, the last-seen point, who is missing and for how long;
 it returns a heat map (docs/FILE_FORMATS.md).
 """
