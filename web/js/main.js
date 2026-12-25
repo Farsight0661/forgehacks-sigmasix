@@ -425,8 +425,9 @@ function showRival() {
 const { alone, both, other, lead } = state.odds;
   const [a, b, o] = [alone, both, other].map((v) => Math.round(v * 100));
   const { short } = RIVALS[key];
-  const speed = Math.abs(lead) < 1 ? 'about equally fast' : `${lead > 0 ? 'TRACE' : `the ${short}`} typically ${Math.round(Math.abs(lead))} min sooner`;
-  $('assume').textContent = `Of 100 simulated people here, only TRACE finds ${a}, only the ${short} finds ${o}, both find ${b} (${speed}), and neither finds ${100 - a - b - o}.`;
+  // With few people found by both, the time between them is mostly chance, so leave it out.
+  const speed = b < 10 ? '' : Math.abs(lead) < 1 ? ' (about equally fast)' : ` (${lead > 0 ? 'TRACE' : `the ${short}`} typically ${Math.round(Math.abs(lead))} min sooner)`;
+  $('assume').textContent = `Of 100 simulated people here, only TRACE finds ${a}, only the ${short} finds ${o}, both find ${b}${speed}, and neither finds ${100 - a - b - o}.`;
   $('sideB').querySelector('h2').textContent = RIVALS[key].name;
   $('rivals').hidden = !state.plan.square || !state.plan.lawn;
   for (const b of $('rivals').children) b.setAttribute('aria-pressed', b.dataset.rival === key);

@@ -14,7 +14,7 @@ python scripts/serve.py
 Then go to http://localhost:8000. This runs the trained planner behind the page.
 Without it (`python -m http.server 8000 --directory web`) the page still works: a
 few cases are saved plans from the trained model, and any other case comes from a
-simple preview model and is labelled as sample. Double-clicking `index.html` will not work,
+simple preview model and is labelled as a quick estimate. Double-clicking `index.html` will not work,
 because browsers block pages opened that way from loading the map data.
 
 ## What's where
