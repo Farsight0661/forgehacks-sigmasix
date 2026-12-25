@@ -10,7 +10,7 @@ const $ = (id) => document.getElementById(id);
 const phone = matchMedia('(max-width: 900px)');
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 // Why the chances are ranges. Nobody has measured which end is closer to the truth.
-const RANGE = 'Low end: one chance to spot someone under trees. High end: a new chance each pass.';
+const RANGE = 'The low number is if a second look through trees never helps. The high number is if every look is a new chance.';
 const VIEWS = ['home', 'plan', 'compare', 'results'];
 const NAMED = ['Bear Lake', 'Emerald Lake', 'Bierstadt Lake', 'Mills Lake', 'The Loch', 'Sprague Lake', 'Fern Lake', 'Cub Lake', 'Odessa Lake', 'Dream Lake', 'Lake Haiyaha', 'Nymph Lake', 'Sky Pond', 'Spruce Lake', 'Two Rivers Lake'];
 
@@ -34,7 +34,7 @@ const state = {
   person: null, seed: 11, time: 0, playing: false, heat: null,
 };
 
-const RIVALS = { lawn: { name: 'Lawnmower grid', short: 'grid' }, square: { name: 'Expanding square', short: 'square' } };
+const RIVALS = { lawn: { name: 'Lawnmower grid', short: 'grid' }, square: { name: 'Standard spiral', short: 'spiral' } };
 const rivalKey = () => (state.plan?.[state.rival] ? state.rival : 'lawn');
 const rival = () => state.plan[rivalKey()];
 
@@ -226,7 +226,6 @@ function showDone() {
   $('recap').textContent = `${SUBJECTS[r.subject].label}, missing ${hoursText(r.hours)}.`;
   const real = smart.stats;
   const facts = real ? [
-    ['Chance found in 30 min', rangeAt(smart, 30)],
     [`Chance found in ${hoursText(state.plan.horizon / 60)}`, rangeAt(smart, state.plan.horizon)],
     ['Batteries used', real.batteries],
     ['Height above ground', `${Math.round(real.min_clearance_m)}–${Math.round(real.max_height_above_ground_m)} m`],
@@ -437,7 +436,7 @@ function showRival() {
     const [low, lowOther] = [smart, rival()].map((p) => Math.round(shareAt(p, horizon, p.byMinuteLow) * 100));
     const gap = low - lowOther;
     const lows = Math.abs(gap) < 2 ? 'they are about level' : `${gap > 0 ? 'TRACE' : `the ${short}`} finds ${Math.abs(gap)} more`;
-    $('assume').textContent = `Of 100 simulated people here, TRACE finds ${rangeAt(smart, horizon).slice(0, -1)}, the ${short} ${rangeAt(rival(), horizon).slice(0, -1)}. This replay uses the high end. At the low end ${lows}.`;
+    $('assume').textContent = `Of 100 simulated people here, TRACE finds ${rangeAt(smart, horizon).slice(0, -1)}, the ${short} ${rangeAt(rival(), horizon).slice(0, -1)}. This replay shows the high number. At the low number, ${lows}.`;
   }
   $('sideB').querySelector('h2').textContent = RIVALS[key].name;
   $('rivals').hidden = !state.plan.square || !state.plan.lawn;
@@ -662,20 +661,18 @@ async function drawHome() {
   }));
   const p = state.hero;
   const { lastSeen } = p.request;
-  $('pair').replaceChildren(...[['TRACE', p.smart], ['Expanding square', p.square], ['Lawnmower grid', p.lawn]].filter(([, plan]) => plan).map(([name, plan]) => {
+  $('pair').replaceChildren(...[['TRACE', p.smart], ['Standard spiral', p.square], ['Lawnmower grid', p.lawn]].filter(([, plan]) => plan).map(([name, plan]) => {
     const d = document.createElement('div');
     const c = Object.assign(document.createElement('canvas'), { className: 'flat' });
     c.setAttribute('role', 'img');
     c.setAttribute('aria-label', `${name} after 60 minutes`);
     const t = document.createElement('p');
-    t.append(Object.assign(document.createElement('span'), { textContent: name }), Object.assign(document.createElement('b'), { textContent: rangeAt(plan, 60) }));
+    t.append(Object.assign(document.createElement('span'), { textContent: name }));
     d.append(c, t);
     requestAnimationFrame(() => drawFlat(c, terrain, { centre: lastSeen, span: 6400, heat: p.heat, seen: plan.seen, time: 60, routes: plan.routes, minor: 0.3, points: [{ at: lastSeen }] }));
     return d;
   }));
-  $('pairNote').textContent = p.smart.stats
-    ? 'Chance of having found the person 1 hour after launch, if the trained model\'s map is right. Grey ground has been searched. One drone, simulated search.' + (p.smart.byMinuteLow ? ` ${RANGE}` : '')
-    : 'Share of the likelihood checked 1 hour after launch. Grey ground has been searched. Sample plan, simulated search.';
+  $('pairNote').textContent = `Where each search has been 1 hour after launch. Grey ground has been searched.${p.smart.stats ? '' : ' Sample plan.'} Simulated.`;
   requestAnimationFrame(() => drawFlat($('corridor'), terrain, { centre: [5900, 3500], span: 5000, corridor: terrain.roads, minor: 0.4 }));
 }
 

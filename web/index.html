@@ -16,6 +16,7 @@
     <path d="M23 3.5c8-1.6 14 2 18.5 8.5 4.5 7 4.5 15.5.500 22.5-4 6.5-11.5 10.5-20 10-8.5-.5-15-5-17.5-12.5C2 24.5 4 17 9 11.5 13 7 17 4.7 23 3.5Z"/>
     <path d="M25 12c5-.8 8.5 1.5 10.5 5.5 2 4.5 1 10-2.5 13.5-3.5 3.3-9 4.5-13.5 2.5-4.3-2-6.5-6-5.8-10.5C14.5 17 19 13 25 12Z"/></g>
     <circle cx="26" cy="22.5" r="3.8" fill="currentColor"/></symbol>
+  <symbol id="person" viewBox="0 0 14 24"><circle cx="7" cy="4" r="3.6" fill="currentColor"/><path d="M7 9c-3.600 0-6 2.200-6 5.500V17h2.500l.7 7h5.600l.7-7H13v-2.500C13 11.200 10.600 9 7 9Z" fill="currentColor"/></symbol>
   <symbol id="quad" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 7l10 10M17 7 7 17"/><circle cx="5.5" cy="5.5" r="3.3"/><circle cx="18.5" cy="5.5" r="3.3"/><circle cx="5.5" cy="18.5" r="3.3"/><circle cx="18.5" cy="18.5" r="3.3"/></g><rect x="9.3" y="9.3" width="5.4" height="5.4" rx="1.2" fill="currentColor"/></symbol>
 </svg>
 
@@ -62,6 +63,7 @@
       <h2>Same drone, same battery, very different routes</h2>
       <div class="pair" id="pair"></div>
       <p class="small" id="pairNote"></p>
+      <p class="more"><a href="#results">See how many people TRACE finds</a></p>
     </div>
   </div>
 
@@ -172,7 +174,7 @@
   <h1 class="sr">Compare the TRACE plan with a standard search pattern</h1>
   <div class="side a" id="sideA"><h2>TRACE plan</h2><p class="clock"></p><p class="state"></p></div>
   <div class="side b" id="sideB"><h2>Lawnmower grid</h2><p class="clock"></p><p class="state"></p></div>
-  <div class="rivals" id="rivals" role="group" aria-label="Compare with" hidden><button type="button" data-rival="square">Expanding square</button><button type="button" data-rival="lawn">Lawnmower grid</button></div>
+  <div class="rivals" id="rivals" role="group" aria-label="Compare with" hidden><button type="button" data-rival="square">Standard spiral</button><button type="button" data-rival="lawn">Lawnmower grid</button></div>
   <p class="assume" id="assume"></p>
   <p class="verdict" id="verdict"></p><p class="sr" id="said" role="status"></p>
 </section>
@@ -191,20 +193,20 @@
   <div class="wrap">
     <p class="tag" id="resTag"></p>
     <h1 id="resTitle"></h1>
-    <div class="nums" id="resNums"></div>
-    <p class="note" id="resLead" hidden></p>
-    <p class="note" id="resRange" hidden>Each result is a range, because we counted two ways. The low end gives the camera one chance to spot someone under trees. The high end gives it a new chance on every pass. Nobody has measured which is closer. In the bars below, the faded part runs from the low end to the high end.</p>
-    <figure><figcaption><h2>Share of simulated people found, by minutes since launch</h2><p class="key"><span><i class="s1"></i>TRACE</span><span><i class="s3"></i>Expanding square</span><span><i class="s2"></i>Lawnmower grid</span></p></figcaption>
-      <div class="chart" id="chart"></div><p class="small">The flat steps are battery swaps. Every method flies one drone with the same batteries and launch point.</p></figure>
-    <figure><figcaption><h2>Found within 3 hours, by how long they had been missing</h2></figcaption><div id="groups" class="groups"></div></figure>
-    <figure id="fleetFig" hidden><figcaption><h2>Found within 3 hours, by number of drones</h2></figcaption><div id="fleets" class="groups"></div><p class="small">Every method gets the same number of drones.</p></figure>
+    <p class="lede" id="resSub"></p>
+    <div id="resPeople"></div>
     <div class="cols">
-      <div><h2>How the test works</h2><p id="resHow"></p></div>
-      <div><h2 id="resWhyT"></h2><p id="resWhy"></p></div>
-      <div><h2>What it does not prove</h2><p id="resLimits"></p></div>
+      <div><h2>How we tested</h2><p id="resHow"></p><p id="resDrone" hidden>The drone is based on the Freefly Astro's published specs, carrying a Wiris Pro thermal camera. We have not flown one. The chances of spotting someone are our estimates, based on studies of deer and of people under trees.</p></div>
+      <div><h2>What this does not prove</h2><p id="resLimits"></p></div>
     </div>
-    <p class="note" id="resDrone" hidden>The drone is based on the Freefly Astro's published specs, carrying a Wiris Pro thermal camera. We have not flown one. The chances of spotting someone are our estimates, based on studies of deer and of people under trees.</p>
-    <details><summary>Show the numbers as a table</summary><div class="scroll"><table id="resTable"></table><table id="resMethods"></table></div></details>
+    <details><summary>See the details</summary>
+      <div class="ways" id="resWays" role="group" aria-label="How repeat looks count" hidden></div>
+      <figure><figcaption><h2>People found as the search goes on</h2></figcaption><p class="small">Out of 100 simulated people, with one drone. The flat steps are battery swaps.</p><div class="chart" id="chart"></div></figure>
+      <figure><figcaption><h2>By how long they had been missing</h2></figcaption><p class="small">People found within 3 hours, out of 100, with one drone.</p><div id="groups" class="groups"></div></figure>
+      <figure id="fleetFig" hidden><figcaption><h2>By number of drones</h2></figcaption><p class="small">People found within 3 hours, out of 100. Both searches get the same number of drones.</p><div id="fleets" class="groups"></div></figure>
+      <figure><figcaption><h2>What the trained model adds</h2></figcaption><p class="prose" id="resWhy"></p></figure>
+      <figure><figcaption><h2>All the numbers</h2></figcaption><p class="small" id="resTableNote" hidden>The low number is if a second look through trees never helps. The high number is if every look is a new chance.</p><div class="scroll"><table id="resTable"></table><table id="resMethods"></table></div></figure>
+    </details>
   </div>
 </section>
 </main>
