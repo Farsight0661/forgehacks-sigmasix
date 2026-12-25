@@ -37,14 +37,17 @@ drones, batteries and launch point. Share of people found within 3 hours:
 
 The expanding square is a standard pattern and the fairer comparison, because it
 also starts where the person was last seen. TRACE found 1.32 times as many people
-as the square with one drone, falling to 1.19 times with four. The square still
+as the square with one drone, falling to 1.19 times with four. Allowing for the
+stress tests below, call it 1.2 to 1.3 times with one drone. The square still
 got there first in about a third of the searches that either of them solved.
 
 About 15% of the simulated people had left the search area, so no method could
 score above 85%.
 
 Part of the gain comes from the planner and part from the trained model. The same
-planner with a simple "distance from last seen" map finds 45% with one drone.
+planner with a simple "distance from last seen" map finds 45% with one drone, so
+the model adds about 15% more people. That gain depends on our walking rules:
+with people who follow our first version of the rules it was only 2%.
 
 As a predictor, the model needs to search 1.7% of the map to reach half of the
 people still in the area. Distance alone needs 4.1% and our first hand-written
@@ -58,6 +61,8 @@ What this does **not** show:
   test people followed different walking rules, TRACE still led the square with
   one drone, by 1.19 times (our first, flawed rules) and 1.28 times (other
   habits). No real search has been tested.
+* Our simulated hikers end up on trails, roads or streams more often than real
+  ones did (55% against 42%). That probably helps TRACE.
 * Avoiding steep ground is partly our choice; see `results/README.md`.
 * The heat map can be too tightly packed around the last-seen point after the
   first few hours, including at the Bear Lake demo spot.
@@ -70,8 +75,11 @@ What this does **not** show:
   US rules normally cap drones at about 120 m, so a real flight there needs
   permission or a lower, slower route.
 
-Launching from a different road, moving between batteries, or carrying the drone
-in on foot gave no gain in our trials, so TRACE launches from the nearest road.
+The launch point barely matters. On the training parks only, we tried up to 12
+roadside spots, moving between batteries, and carrying the drone in on foot, and
+none helped. Even launching from the last-seen point itself at no cost would add
+only 0.5 percentage points for TRACE and 1.4 for the square (64 cases, training
+and validation parks). So TRACE launches from the nearest road.
 
 Details: `web/data/benchmark.json`, `results/`, and `docs/API.md`.
 

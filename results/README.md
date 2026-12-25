@@ -33,4 +33,9 @@ raise its score with slope.
 
 Launching from another roadside spot, moving between batteries, or carrying the
 drone in on foot gave no gain on the training parks, for TRACE or for the square.
-We kept the simplest rule: launch from the road nearest the last-seen point.
+Both trials used the fixed walkers. The roadside trial used the first model
+trained after the fix, and the on-foot trial used the final model; both files say
+"c8c11ab plus uncommitted changes" because they ran before that work was
+committed. The integrity check then bounded the possible gain with the final
+version: launching from the last-seen point at no cost adds 0.5 points for TRACE
+and 1.4 for the square. We kept the simplest rule: launch from the road nearest the last-seen point.
