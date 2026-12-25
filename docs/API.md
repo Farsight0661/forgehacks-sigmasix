@@ -70,11 +70,12 @@ The batch of simulated searches. Remake it with `python scripts/run_benchmark.py
 
 | Field | Meaning |
 |---|---|
-| `n`, `cases`, `parks` | Simulated searches, different situations, and the parks used |
+| `n`, `cases`, `parks` | Simulated people, simulated searches, and the parks used |
 | `minutes`, `found_smart`, `found_lawnmower`, `found_expanding_square` | Share of people found by each minute |
 | `median_min_*` | Minute by which half were found; `null` if half were never found |
 | `faster_share` | Of searches where TRACE or the lawnmower found the person, how often TRACE was sooner |
 | `faster_share_vs_expanding_square`, `slower_share_vs_expanding_square` | The same against the expanding square, both ways round |
+| `setups` | One entry per number of drones, each with `found_60_min`, `found_end`, `curves`, `median_min`, `smart_vs`, `by_park`, and two stress tests (`different_behaviour`, `old_walkers`). The fields above and below are for one drone. Compare methods only within one entry |
 | `methods` | Share found after 60 minutes and at the end, for every method |
 | `smart_vs` | "Found N times as many", with the 95% range |
 | `by_park`, `by_subject`, `by_hours_missing` | Share found by the end in each group |

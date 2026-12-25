@@ -231,7 +231,7 @@ def main():
             "longest_flight_min": round(max(r["longest_s"] for r in rows) / 60, 2), "last_landing_min": round(max(r["last_landing_s"] for r in rows) / 60, 2),
         },
         "notes": (
-            f"Every lost person here is simulated, in {args.role} parks. The {len(rows)} cases are the independent tests, not the {len(smart)} people. "
+            f"{len(rows)} simulated searches, each scored on {args.people} simulated people ({len(smart)} in all), in {args.role} parks. "
             "Compare methods only at the same number of drones. faster_share counts only searches where at least one of the two methods found the person. "
             "People who left the search area count as not found. The person stays put during the search. Collisions and take-off spacing are not modelled."
         ),

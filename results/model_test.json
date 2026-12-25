@@ -14,24 +14,24 @@
       "bits_better_than_uniform": -0.0
     },
     "rules": {
-      "area_to_find_half_pct": 9.57,
-      "area_to_find_75pct_pct": 27.79,
-      "bits_better_than_uniform": 1.0
+      "area_to_find_half_pct": 7.51,
+      "area_to_find_75pct_pct": 24.97,
+      "bits_better_than_uniform": 1.19
     },
     "rings": {
-      "area_to_find_half_pct": 3.42,
-      "area_to_find_75pct_pct": 13.96,
-      "bits_better_than_uniform": 2.39
+      "area_to_find_half_pct": 4.08,
+      "area_to_find_75pct_pct": 15.89,
+      "bits_better_than_uniform": 2.16
     },
     "model": {
-      "area_to_find_half_pct": 2.28,
-      "area_to_find_75pct_pct": 10.78,
-      "bits_better_than_uniform": 3.11
+      "area_to_find_half_pct": 1.71,
+      "area_to_find_75pct_pct": 8.55,
+      "bits_better_than_uniform": 3.35
     },
     "simulator": {
-      "area_to_find_half_pct": 2.02,
-      "area_to_find_75pct_pct": 9.48,
-      "bits_better_than_uniform": 3.12
+      "area_to_find_half_pct": 1.46,
+      "area_to_find_75pct_pct": 6.56,
+      "bits_better_than_uniform": 3.53
     }
   },
   "by_park": {
@@ -54,70 +54,70 @@
     },
     "rules": {
       "demo": {
-        "area_to_find_half_pct": 12.47,
-        "area_to_find_75pct_pct": 34.71,
-        "bits_better_than_uniform": 0.89
+        "area_to_find_half_pct": 8.42,
+        "area_to_find_75pct_pct": 29.68,
+        "bits_better_than_uniform": 1.12
       },
       "smokies": {
-        "area_to_find_half_pct": 6.38,
-        "area_to_find_75pct_pct": 20.75,
-        "bits_better_than_uniform": 1.2
+        "area_to_find_half_pct": 5.94,
+        "area_to_find_75pct_pct": 22.44,
+        "bits_better_than_uniform": 1.28
       },
       "cascades": {
-        "area_to_find_half_pct": 9.63,
-        "area_to_find_75pct_pct": 27.79,
-        "bits_better_than_uniform": 0.92
+        "area_to_find_half_pct": 7.53,
+        "area_to_find_75pct_pct": 23.9,
+        "bits_better_than_uniform": 1.16
       }
     },
     "rings": {
       "demo": {
-        "area_to_find_half_pct": 4.02,
-        "area_to_find_75pct_pct": 17.56,
-        "bits_better_than_uniform": 1.95
+        "area_to_find_half_pct": 4.4,
+        "area_to_find_75pct_pct": 18.26,
+        "bits_better_than_uniform": 1.86
       },
       "smokies": {
-        "area_to_find_half_pct": 1.74,
-        "area_to_find_75pct_pct": 9.32,
-        "bits_better_than_uniform": 2.92
+        "area_to_find_half_pct": 2.13,
+        "area_to_find_75pct_pct": 9.72,
+        "bits_better_than_uniform": 2.59
       },
       "cascades": {
-        "area_to_find_half_pct": 3.75,
-        "area_to_find_75pct_pct": 14.22,
-        "bits_better_than_uniform": 2.3
+        "area_to_find_half_pct": 4.59,
+        "area_to_find_75pct_pct": 17.13,
+        "bits_better_than_uniform": 2.03
       }
     },
     "model": {
       "demo": {
-        "area_to_find_half_pct": 2.59,
-        "area_to_find_75pct_pct": 12.65,
-        "bits_better_than_uniform": 2.82
+        "area_to_find_half_pct": 2.0,
+        "area_to_find_75pct_pct": 10.55,
+        "bits_better_than_uniform": 3.07
       },
       "smokies": {
-        "area_to_find_half_pct": 1.32,
-        "area_to_find_75pct_pct": 7.32,
-        "bits_better_than_uniform": 3.54
+        "area_to_find_half_pct": 0.99,
+        "area_to_find_75pct_pct": 6.17,
+        "bits_better_than_uniform": 3.78
       },
       "cascades": {
-        "area_to_find_half_pct": 2.66,
-        "area_to_find_75pct_pct": 11.6,
-        "bits_better_than_uniform": 2.97
+        "area_to_find_half_pct": 1.86,
+        "area_to_find_75pct_pct": 8.29,
+        "bits_better_than_uniform": 3.19
       }
     },
     "simulator": {
       "demo": {
-        "area_to_find_half_pct": 2.29,
-        "area_to_find_75pct_pct": 12.11,
-        "bits_better_than_uniform": 2.69
+        "area_to_find_half_pct": 1.77,
+        "area_to_find_75pct_pct": 8.19,
+        "bits_better_than_uniform": 3.16
       },
       "smokies": {
-        "area_to_find_half_pct": 1.11,
-        "area_to_find_75pct_pct": 6.02,
-        "bits_better_than_uniform": 3.69
+        "area_to_find_half_pct": 0.76,
+        "area_to_find_75pct_pct": 4.17,
+        "bits_better_than_uniform": 4.05
       },
       "cascades": {
-        "area_to_find_half_pct": 2.3,
-        "area_to_find_75pct_pct": 9.93,
-        "bits_better_than_uniform": 2.98
+        "area_to_find_half_pct": 1.61,
+        "area_to_find_75pct_pct": 6.8,
+        "bits_better_than_uniform": 3.38
       }
     }
   },
