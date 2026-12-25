@@ -23,33 +23,50 @@ Several drones can share one search: ask for 2 to 6 and they split the heat map.
 
 ## Does it work?
 
-> **The numbers below are being replaced.** They used guessed camera settings and a tree
-> map that missed many trees. Please don't quote them. New ones are on the way.
-
-We planned **360 simulated searches** in three parks the model had never seen,
+We planned **360 simulated searches** in three parks the model had never learned from,
 and scored each on 30 simulated people (10,800 in all). Every method had the same
-drones, batteries and launch point. Share of people found within 3 hours:
+drones, batteries, camera and launch point. The drone settings come from a real drone,
+the [Freefly Astro with a thermal camera](docs/DRONE.md). People keep walking during the
+search until they would have stopped. Share of people found within 3 hours:
 
-| Drones | **TRACE** | Expanding square from the last-seen point | Lawnmower sweep of the whole 8 km area |
+| Drones | **TRACE** | Expanding square from the last-seen point | Lawnmower sweep of the whole 8 km area | TRACE against the square |
+|---|---|---|---|---|
+| 1 | **15 to 28%** | 13 to 16% | 3 to 4% | 1.16 to 1.74 times |
+| 2 | **19 to 36%** | 17 to 21% | 6 to 9% | 1.13 to 1.70 times |
+| 3 | **21 to 41%** | 19 to 25% | 9 to 12% | 1.12 to 1.63 times |
+| 4 | **22 to 45%** | 20 to 29% | 12 to 16% | 1.12 to 1.58 times |
+
+**Why a range?** Nobody has measured whether flying over the same trees again gives a
+fresh chance of spotting someone. The low number says it doesn't (one chance per place),
+the high number says it does. The truth is in between. Always quote both ends.
+
+**The low end is not a safe lead.** It depends on how we think lost people walk. With
+people who follow our first, flawed walking rules, one drone running TRACE finds slightly
+*fewer* people than the square at the low end (0.97 times, range 0.94 to 1.00; 0.94 if
+people also stay put), and 1.42 times as many at the high end.
+
+The square is a standard pattern and the fairer comparison, because it also starts where
+the person was last seen.
+
+More detail on the one-drone result:
+
+* The 95% ranges for the lead are 1.12 to 1.21 at the low end and 1.66 to 1.84 at the high end.
+* One park, Bear Lake, prompted a design change after we saw plans for it, so it is not
+  fully unseen. The other two together give 1.20 to 1.84 times.
+* The same planner with a simple "distance from last seen" map finds 13 to 22%. The
+  trained model adds 20 to 25% more people than that.
+* If people stay put instead of walking on, TRACE finds 16 to 29% and the square 14 to 17%.
+* About 15% of the people had already left the search area, so nobody could find them.
+
+**After 12 hours:** that run is still going. It will be added here beside the 3-hour result.
+
+**On a bad day and a good day** (one drone, 3 hours; the settings are in
+[docs/DRONE.md](docs/DRONE.md)):
+
+| | TRACE | Expanding square | TRACE against the square |
 |---|---|---|---|
-| 1 | **51%** | 39% | 10% |
-| 2 | **61%** | 48% | 23% |
-| 3 | **67%** | 55% | 32% |
-| 4 | **70%** | 59% | 40% |
-
-The expanding square is a standard pattern and the fairer comparison, because it
-also starts where the person was last seen. TRACE found 1.32 times as many people
-as the square with one drone, falling to 1.19 times with four. Allowing for the
-stress tests below, call it 1.2 to 1.3 times with one drone. The square still
-got there first in about a third of the searches that either of them solved.
-
-About 15% of the simulated people had left the search area, so no method could
-score above 85%.
-
-Part of the gain comes from the planner and part from the trained model. The same
-planner with a simple "distance from last seen" map finds 45% with one drone, so
-the model adds about 15% more people. That gain depends on our walking rules:
-with people who follow our first version of the rules it was only 2%.
+| Bad day: slower, shorter battery, poor spotting | 5 to 9% | 4 to 6% | 1.26 to 1.60 times |
+| Good day: faster, longer battery, good spotting | 29 to 41% | 25 to 28% | 1.18 to 1.48 times |
 
 As a predictor, the model needs to search 1.7% of the map to reach half of the
 people still in the area. Distance alone needs 4.1% and our first hand-written
@@ -59,34 +76,31 @@ What this does **not** show:
 
 * **The lost people are simulated.** Their walking is tuned to published
   statistics from real searches (`results/hiker_check.json` compares them), but
-  the model learned from the same kind of simulation it was tested on. When the
-  test people followed different walking rules, TRACE still led the square with
-  one drone, by 1.19 times (our first, flawed rules) and 1.28 times (other
-  habits). No real search has been tested.
+  the model learned from the same kind of simulation it was tested on. No real
+  search has been tested.
 * Our simulated hikers end up on trails, roads or streams more often than real
   ones did (55% against 42%). That probably helps TRACE.
+* **The chances of spotting someone are borrowed or judged**, not measured on
+  people with this camera: 78% in the open comes from a deer survey, and 25% under
+  trees is our judgement. See [docs/DRONE.md](docs/DRONE.md).
+* TRACE moves its map on as time passes. That matches how people behave, but it
+  did not find more people: no difference for people who walk on, and 2 to 3% fewer
+  for people who stay put. See [docs/TIME.md](docs/TIME.md).
 * Avoiding steep ground is partly our choice; see `results/README.md`.
 * The heat map can be too tightly packed around the last-seen point after the
   first few hours, including at the Bear Lake demo spot.
-* **Camera and drone numbers are assumptions**, listed in `DroneSpec` in
-  `sarplanner/planner/flight.py`: for example an 85% chance of spotting someone in
-  the open on one pass, and 50% under trees.
-* The person is assumed to stay put while the drone searches. Collisions between
-  drones and take-off spacing are not modelled.
-* Next to cliffs the drone can be up to about 270 m above the ground below it.
+* Collisions between drones and take-off spacing are not modelled.
+* Next to cliffs the drone can be up to about 350 m above the ground below it.
   US rules normally cap drones at about 120 m, so a real flight there needs
   permission or a lower, slower route.
+* We have not flown a TRACE mission on a real Astro. Our files do not load on DJI drones.
 
-The launch point barely matters. On the training parks only, we tried up to 12
-roadside spots, moving between batteries, and carrying the drone in on foot, and
-none helped. Even launching from the last-seen point itself at no cost would add
-only 0.5 percentage points for TRACE and 1.4 for the square (64 cases, training
-and validation parks). So TRACE launches from the nearest road.
+The launch point barely mattered when we tested it with our first drone settings, on the
+training parks: up to 12 roadside spots, moving between batteries, and carrying the drone
+in on foot all gave no gain. So TRACE launches from the nearest road.
 
-A second run of the whole test, from a fresh terrain download, gave the same
-results (commit 1aeb872).
-
-Details: `web/data/benchmark.json`, `results/`, and `docs/API.md`.
+Every simulated search and person is in [data/simulations](data/simulations/README.md).
+Earlier results, and why they were replaced, are in `results/`.
 
 ## Quick start
 
