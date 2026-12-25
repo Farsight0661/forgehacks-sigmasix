@@ -50,7 +50,7 @@ function readHeat(terrain, h) {
     }
   }
   for (let i = 0; i < p.length; i++) p[i] /= sum;
-  return { rows, cols, step, p };
+  return { rows, cols, step, p, inside: h.chance_inside_area ?? 1 };
 }
 
 /** A sar-waypoints mission as routes this page can play back. */

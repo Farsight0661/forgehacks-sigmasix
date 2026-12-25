@@ -198,8 +198,11 @@ export function searchBox(terrain, heat, [x, y]) {
   };
 }
 
+/** Square kilometres that hold half of everyone, counting those who walked off the map. */
+export const areaForHalf = (heat) => areaForShare(heat, 0.5 / (heat.inside ?? 1));
+
 /** Square kilometres you must cover, hottest ground first, to reach a share of the likelihood. */
-export function areaForShare({ p, step }, share) {
+function areaForShare({ p, step }, share) {
   const sorted = Float32Array.from(p).sort().reverse();
   let sum = 0;
   let k = 0;

@@ -4,7 +4,7 @@ import { showResults } from './results.js';
 import { missionFiles, save, zip } from './mission.js';
 import { Pace } from './pace.js';
 import { fromLonLat, loadForest, noteServer, openShelf, requestPlan, savedPlan, setServer, shelfSize, toLonLat, usingServer } from './backend.js';
-import { SUBJECTS, areaForShare, drawPerson, droneAt, foundAt, pickExample, planLocally, predict, prepareTerrain, random, shareAt } from './model.js';
+import { SUBJECTS, areaForHalf, drawPerson, droneAt, foundAt, pickExample, planLocally, predict, prepareTerrain, random, shareAt } from './model.js';
 
 const $ = (id) => document.getElementById(id);
 const phone = matchMedia('(max-width: 900px)');
@@ -75,9 +75,9 @@ async function preview() {
   if (state.asked !== asked) return; // the answers changed again while this loaded
   state.heat = trained?.heat ?? predict(terrain, r);
   state.guess = !trained;
-  const area = `90% likely to be within ${areaForShare(state.heat, 0.9).toFixed(1)} km².`;
-  $('areaOut').textContent = trained ? area
-    : `Quick estimate: ${area}${usingServer() || shelfSize() < 2 ? '' : ' Plans from the trained model are saved here for the starting point, 1 drone, and 1, 3 or 6 hours.'}`;
+  const size = `${areaForHalf(state.heat).toFixed(1)} km²`;
+  $('areaOut').textContent = trained ? `Half of simulated people like this end up within ${size}.`
+    : `Quick estimate: half of people like this end up within ${size}.${usingServer() || shelfSize() < 2 ? '' : ' Plans from the trained model are saved here for the starting point, 1 drone, and 1, 3 or 6 hours.'}`;
   showGuess();
   if (state.view === 'plan' && !state.plan) scene?.setHeat(state.heat, r.lastSeen);
 }
@@ -478,7 +478,9 @@ function aim(seconds) {
     const distance = Math.min(size * (phone.matches ? 2.2 : 2.3), (reach / half) * Math.max(1, 1 / wide));
     const within = (v, span, seen) => (seen * 2 >= span ? span / 2 : Math.max(seen, Math.min(span - seen, v)));
     const seen = distance * half;
-    scene.look({ x: within(cx, terrain.width, seen * wide), y: within(cy, terrain.height, seen), distance, tilt: 0.16, heading: 0, seconds, shift: [0, phone.matches && size < 6000 ? 0.07 : 0] });
+    // When the whole map shows, leave room below it so a drone on the last row is in view.
+    const down = size > 6000 ? (phone.matches ? -0.13 : -0.1) : phone.matches ? 0.07 : 0;
+    scene.look({ x: within(cx, terrain.width, seen * wide), y: within(cy, terrain.height, seen), distance, tilt: 0.16, heading: 0, seconds, shift: [0, down] });
   }
 }
 
@@ -631,7 +633,7 @@ async function drawHome() {
   const maps = await Promise.all(HOURS.map((hours) => savedPlan(terrain, { ...base, hours })));
   const trained = maps.every(Boolean);
   const centre = [terrain.last_seen[0] - 100, terrain.last_seen[1] + 150];
-  $('spreadNote').textContent = trained ? 'From the trained model, for a hiker last seen near Bear Lake. The area holds 90% of the likelihood.' : 'Quick estimate from the simple preview model, for a hiker last seen near Bear Lake. The area holds 90% of the likelihood.';
+  $('spreadNote').textContent = trained ? 'Half of simulated hikers end up within this area. From the trained model, last seen near Bear Lake.' : 'Half of hikers end up within this area. Quick estimate from the simple preview model, last seen near Bear Lake.';
   $('spread').replaceChildren(...HOURS.map((hours, k) => {
     const heat = trained ? maps[k].heat : predict(terrain, { ...base, hours });
     const d = document.createElement('div');
@@ -639,7 +641,7 @@ async function drawHome() {
     c.setAttribute('role', 'img');
     c.setAttribute('aria-label', `Likelihood map ${hoursText(hours)} after the person was last seen`);
     const p = document.createElement('p');
-    p.append(hoursText(hours), Object.assign(document.createElement('b'), { textContent: `${areaForShare(heat, 0.9).toFixed(1)} km²` }));
+    p.append(hoursText(hours), Object.assign(document.createElement('b'), { textContent: `${areaForHalf(heat).toFixed(1)} km²` }));
     d.append(c, p);
     requestAnimationFrame(() => drawFlat(c, terrain, { centre, span: 6400, heat, points: [{ at: terrain.last_seen }] }));
     return d;
