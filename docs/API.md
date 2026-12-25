@@ -45,13 +45,18 @@ You get back:
 |---|---|
 | `request` | What was planned, with defaults filled in |
 | `heatmap` | `rows`, `cols`, `values` (row by row from the north-west, adds up to 1), `corners` (`nw`, `ne`, `se`, `sw`, each `[lon, lat]`) and `chance_inside_area` (a rough estimate) |
-| `updates` | The heat map after each battery **if nobody has been found**: `minute`, `rows`, `cols`, `values`. A third of the detail (`cells_per_value` = 3), and the same corners to within a few cells |
-| `smart`, `lawnmower`, `expanding_square` | Plans in the waypoint format of [FILE_FORMATS.md](FILE_FORMATS.md), plus `found_by_minute` and `found_by_minute_one_chance`. A plan is `null` if no flight fits |
+| `updates` | The heat map after each battery **if nobody has been found**, moved on for the time that has passed ([TIME.md](TIME.md)): `minute`, `rows`, `cols`, `values`. A third of the detail (`cells_per_value` = 3), and the same corners to within a few cells |
+| `smart`, `lawnmower`, `expanding_square` | Plans in the waypoint format of [FILE_FORMATS.md](FILE_FORMATS.md), plus four `found_by_minute...` curves (below). A plan is `null` if no flight fits |
 | `minutes` | 0, 1, 2, ... the minute of each `found_by_minute` value |
 
-`found_by_minute_one_chance` is the stricter count: someone under trees is spotted
-on the first pass or never. The truth is in between, so show both as a range
-(see [DRONE.md](DRONE.md)).
+Each plan has the chance of having found the person by each minute, counted four ways:
+
+| | Every pass under trees is a fresh chance | One chance per place under trees |
+|---|---|---|
+| **The person may walk on** (main) | `found_by_minute` | `found_by_minute_one_chance` |
+| The person stays put | `found_by_minute_stay_put` | `found_by_minute_stay_put_one_chance` |
+
+The truth is between the two columns, so show both as a range (see [DRONE.md](DRONE.md)).
 
 About `found_by_minute` and `stats.probability_covered`: they are the chance of
 having spotted the person **if the heat map is right**. The planner is marking
@@ -84,5 +89,12 @@ The batch of simulated searches. Remake it with `python scripts/run_benchmark.py
 | `smart_vs` | "Found N times as many", with the 95% range |
 | `by_park`, `by_subject`, `by_hours_missing` | Share found by the end in each group |
 | `different_behaviour` | The same test with people who don't walk the way the model learned |
+| `trees_one_chance` | The strict count for people under trees, here and inside each of `setups`. Always show it with the main one, as a range |
+| `stay_put` | All the fields above again, for the same people frozen where they were at launch. The main fields let them walk on |
+| `found_at`, `by_minute` | In each set-up: share found, and TRACE's lead, at 60 minutes, 180 minutes and the end |
+
+`web/data/benchmark_12h.json` is the same for a 12-hour search with 1 and 4 drones.
+`smart_fixed_map` is TRACE without moving its map on as time passes. The people behind
+the numbers are in [data/simulations](../data/simulations/README.md).
 
 All people in it are **simulated**. Say so next to any number you show.

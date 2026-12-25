@@ -38,8 +38,8 @@ over likely woods more often than the search patterns do, so the "fresh chance"
 view favours it.
 
 So every benchmark run is scored both ways, from the same flights and dice: once
-with a fresh chance each pass, and once where people under trees are spotted on the
-first pass or never. **We quote the two as a range, never one alone.** This was
+with a fresh chance each pass, and once with one chance per place under trees
+(someone who walks on to another spot gets a new one). **We quote the two as a range, never one alone.** This was
 decided before the runs on the test parks. TRACE itself
 plans with equal belief in both views (`fresh_trees` = 0.5), so going back over the
 same trees is worth less to it.
@@ -48,9 +48,17 @@ TRACE used to plan as if every pass were a fresh chance. We changed that after
 seeing plans for Bear Lake, one of the test parks, where TRACE had no lead when
 trees gave one chance only. No benchmark had been run on the test parks with the
 new drone settings by then. We fixed the 0.5 before trying it, because we do not know which view is right. On the
-training and validation parks it found 0.8 points more people at the strict end
-and 0.2 points fewer (too small to tell from zero) at the generous end
-(`results/repeat_trees_training_parks.json`).
+training and validation parks, with the corrected tree map and people who may walk
+on, it found 1.5 points more people in 3 hours at the strict end (range 0.8 to 2.1)
+and no clear difference at the generous end (0.5 points more, range -0.5 to 1.5). See
+`results/repeat_trees_training_parks.json`.
+
+## Where the trees are
+
+Trees decide who can be spotted, so the tree map matters. OpenStreetMap missed most of
+them in some parks: in the North Cascades it had 8% of the area as forest. We now use the
+[ESA WorldCover 2021](https://esa-worldcover.org) satellite map (CC BY 4.0), which has
+59% there. A map cell counts as forest when more than half of it is tree cover.
 
 ## Bad day, good day
 
