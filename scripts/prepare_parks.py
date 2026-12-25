@@ -17,6 +17,7 @@ from sarplanner.config import area_names, load_area, widen_bbox
 from sarplanner.data.build_grid import build_terrain_grid, grid_frame
 from sarplanner.data.elevation import download_elevation
 from sarplanner.data.overture import download_overture, load_overture_features
+from sarplanner.data.worldcover import use_satellite_forest
 from sarplanner.formats import save_grid
 from sarplanner.viz import preview_terrain
 
@@ -33,6 +34,7 @@ def prepare(name: str, force: bool = False) -> None:
     if force or not feats.exists():
         download_overture(wide_box, feats)
     wide = build_terrain_grid(wide_box, area.cell_size_m, dem, load_overture_features(feats), name)
+    use_satellite_forest(wide)
     _, ox, oy, rows, cols = grid_frame(area.bbox, area.cell_size_m)
     row0 = round((wide.origin_y - oy) / wide.cell_size_m)
     col0 = round((ox - wide.origin_x) / wide.cell_size_m)
