@@ -98,7 +98,9 @@ export function readPlan(terrain, reply) {
   const read = (m) => m && {
     ...assess(heat, readMission(terrain, m), m.stats?.swath_m), spotChance: terrain.spotChance,
     // The planner's own curve allows for people the camera misses. Ours does not.
-    byMinute: Float32Array.from(m.found_by_minute), stats: m.stats, homeHeight: m.home.alt_amsl_m,
+    byMinute: Float32Array.from(m.found_by_minute),
+    byMinuteLow: m.found_by_minute_one_chance && Float32Array.from(m.found_by_minute_one_chance),
+    stats: m.stats, homeHeight: m.home.alt_amsl_m,
   };
   return {
     source: 'planner', request, heat, box: searchBox(terrain, heat, request.lastSeen), horizon: q.horizon_min,

@@ -279,9 +279,10 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap
 .grp > b { font-weight: 700; }
 .grp div { display: grid; gap: 4px; }
 .grp p { display: flex; align-items: center; gap: 10px; font-weight: 700; line-height: 1; }
-.grp p::before { content: ''; height: 18px; width: calc((100% - 180px) * var(--w)); border-radius: 0 4px 4px 0; background: var(--neon); }
-.grp p + p::before { background: var(--ink); }
-.grp p + p + p::before { background: #87969a; }
+.grp p::before { content: ''; height: 18px; width: calc((100% - 180px) * var(--w)); border-radius: 0 4px 4px 0; --c: var(--neon); background: linear-gradient(90deg, var(--c) var(--low), color-mix(in srgb, var(--c) 45%, transparent) var(--low)); }
+.grp p + p::before { --c: var(--ink); }
+.grp p + p + p::before { --c: #87969a; }
+.note { margin-top: 24px; max-width: 68ch; }
 .grp p span { padding-top: 4px; white-space: nowrap; }
 .cols { margin-top: 56px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 48px; }
 .cols p { margin-top: 10px; color: var(--soft); max-width: 36em; }

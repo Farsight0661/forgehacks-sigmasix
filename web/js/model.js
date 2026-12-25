@@ -376,12 +376,21 @@ export function assess(heat, routes, swath) {
   return { routes, seen, end, byMinute, distance };
 }
 
-export const shareAt = (plan, t) => {
-  const i = Math.max(0, Math.min(plan.byMinute.length - 1, t));
+export const shareAt = (plan, t, curve = plan.byMinute) => {
+  const i = Math.max(0, Math.min(curve.length - 1, t));
   const a = Math.floor(i);
-  const b = Math.min(plan.byMinute.length - 1, a + 1);
-  return plan.byMinute[a] + (plan.byMinute[b] - plan.byMinute[a]) * (i - a);
+  const b = Math.min(curve.length - 1, a + 1);
+  return curve[a] + (curve[b] - curve[a]) * (i - a);
 };
+
+/** "31–38": both ends as whole numbers out of 100, or one number when they round to the same. */
+export function range(low, high, dash = '–') {
+  const [a, b] = [low, high].map((v) => Math.round(v * 100));
+  return a === b ? `${b}` : `${a}${dash}${b}`;
+}
+
+/** The chance found by minute t. The low end gives one chance to spot someone under trees, the high end a new one each pass. */
+export const rangeAt = (plan, t) => `${range(shareAt(plan, t, plan.byMinuteLow), shareAt(plan, t))}%`;
 
 /** Where a drone is at minute t: position, heading, battery left and whether it is swapping. */
 export function droneAt(route, t, battery) {
@@ -444,9 +453,10 @@ export function pickExample(plan, other, rnd, apart = 300) {
   const alone = everyone.filter((q) => q.a != null && q.b == null);
   const both = everyone.filter((q) => q.a != null && q.b != null);
   const otherAlone = everyone.filter((q) => q.a == null && q.b != null);
+  const once = everyone.filter((q) => foundAt(plan.smart, q.who, true) == null && foundAt(other, q.who, true) != null);
   const middle = (list) => [...list].sort((x, y) => x - y)[list.length >> 1];
   const odds = {
-    alone: alone.length / 4000, both: both.length / 4000, other: otherAlone.length / 4000,
+    alone: alone.length / 4000, both: both.length / 4000, other: otherAlone.length / 4000, otherOnce: once.length / 4000,
     lead: both.length ? middle(both.map((q) => q.b - q.a)) : 0,
   };
   const [sx, sy] = plan.request.lastSeen;
@@ -506,19 +516,22 @@ function looksAt(plan, { x, y }) {
   return times.sort((p, q) => p - q);
 }
 
-const answers = new WeakMap(); // plan, then person, to the minute found
+const answers = new WeakMap(); // plan, then person, to the minutes they are in view
 
-/** The minute a plan finds a person, or null. Real plans can fly over someone and miss them. */
-export function foundAt(plan, person) {
+/**
+ * The minute a plan finds a person, or null. Real plans can fly over someone and miss them.
+ * With `once`, someone under trees who is missed on the first pass is never found.
+ */
+export function foundAt(plan, person, once = false) {
   if (!plan.spotChance) return plan.seen[person.cell] < 9999 ? plan.seen[person.cell] : null;
   if (!answers.has(plan)) answers.set(plan, new WeakMap());
   const known = answers.get(plan);
-  if (!known.has(person)) {
-    // The same luck for every plan, as in scripts/run_benchmark.py.
-    const misses = Math.floor(Math.log(person.luck) / Math.log(1 - plan.spotChance(person.x, person.y)));
-    known.set(person, looksAt(plan, person)[misses] ?? null);
-  }
-  return known.get(person);
+  if (!known.has(person)) known.set(person, looksAt(plan, person));
+  // The same luck for every plan, as in scripts/run_benchmark.py.
+  const chance = plan.spotChance(person.x, person.y);
+  const misses = Math.floor(Math.log(person.luck) / Math.log(1 - chance));
+  if (once && misses && chance === FLIGHT.seeTrees) return null;
+  return known.get(person)[misses] ?? null;
 }
 
 /** The whole preview pipeline for one request. */
