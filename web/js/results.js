@@ -62,15 +62,22 @@ export function showResults(b, long) {
     const found = (s) => METHODS.map((m) => `${range(s.trees_one_chance.found_end[m.key], s.found_end[m.key])}%`);
     const rows = [[`${hours} hours, one drone`, ...found(high)], [`${long.horizon_min / 60} hours, one drone`, ...found(solo)]];
     if (team) rows.push([`${long.horizon_min / 60} hours, four drones`, ...found(team)]);
+    const swaps = long.checks.most_batteries_per_drone;
+    $('resLongNote').textContent = `The low number is if a second look through trees never helps. The high number is if every look is a new chance.${swaps ? ` Twelve hours takes up to ${swaps} batteries for each drone.` : ''}`;
     $('resLongTitle').textContent = `If the search goes on for ${long.horizon_min / 60} hours`;
     table($('resLongTable'), ['People found', ...METHODS.map((m) => m.name)], rows);
   }
 
-  $('resHow').textContent = `We hid ${b.n.toLocaleString('en-US')} simulated people in ${b.cases} searches, in ${b.parks.length} parks the model had never seen. Every search got the same drone, batteries and launch point. The standard spiral, also called an expanding square, circles outward from the last place seen. The lawnmower grid sweeps the whole map in straight lines.${b.stay_put ? ` People still on the move at launch kept walking: ${pct(b.walked_on_during_search_share)} of them changed places during the search.` : ''}`;
+  $('resHow').textContent = `We hid ${b.n.toLocaleString('en-US')} simulated people in ${b.cases} searches, in ${b.parks.length} parks the model had never seen. Every search got the same drone, batteries and launch point. The standard spiral, also called an expanding square, circles outward from the last place seen. The lawnmower grid sweeps the whole map in straight lines.${b.stay_put ? ` People still on the move at launch kept walking. ${pct(b.walked_on_during_search_share)} of all the simulated people ended the search in a different place.` : ''}`;
   const both = (k, of, from = high) => `${range(...[from.trees_one_chance ?? from, from].map((s) => s[of][k]), ' to ')} in 100`;
   const parked = b.stay_put?.setups[0];
-  const moving = parked ? `If people stay where they were at launch, TRACE finds ${both('smart', 'found_end', parked)} and the spiral ${both('expanding_square', 'found_end', parked)}. The test assumes` : 'The test also assumes people stay put, and';
-  $('resLimits').textContent = `No real search has been tested. The simulated people move by the same kind of rules the model learned from. When we changed those rules so people linger on steep ground, TRACE found ${both('smart', 'old_walkers')} and the spiral ${both('expanding_square', 'old_walkers')}. ${moving} a camera that spots ${pct(FLIGHT.seeOpen)} of them in the open and ${pct(FLIGHT.seeTrees)} under trees. Around Bear Lake, the model keeps long-missing hikers closer in than the simulation does.`;
+  $('resLimits').replaceChildren(...[
+    'No real search has been tested.',
+    `The simulated people move by the same kind of rules the model learned from. When we changed those rules so people linger on steep ground, TRACE found ${both('smart', 'old_walkers')} and the spiral ${both('expanding_square', 'old_walkers')}.`,
+    parked ? `If people stay where they were at launch, TRACE finds ${both('smart', 'found_end', parked)} and the spiral ${both('expanding_square', 'found_end', parked)}.` : 'The test assumes people stay put.',
+    `The test assumes a camera that spots ${pct(FLIGHT.seeOpen)} of people in the open and ${pct(FLIGHT.seeTrees)} under trees.`,
+    'Around Bear Lake, the model keeps long-missing hikers closer in than the simulation does.',
+  ].map((text) => make('li', text)));
   $('resDrone').hidden = !low;
 
   let shown = 0;
@@ -97,7 +104,7 @@ export function showResults(b, long) {
   $('resWhy').textContent = `We also flew our route planner without the trained model, using a simple map based only on distance. ${views.map(({ title, score: { found_end: f } }) => {
     const [spiral, planner, trace] = ['expanding_square', 'smart_rings', 'smart'].map((k) => whole(f[k]));
     return `${title ? `${title}, the` : 'The'} spiral finds ${spiral} in 100, the planner alone ${planner}, and the planner with the model ${trace}.`;
-  }).join(' ')} The model's part depends on our walking rules. With people who linger on steep ground, it changes the count by ${views.map(({ score: { old_walkers: f } }) => whole(f.smart) - whole(f.smart_rings)).filter((v, i, a) => a.indexOf(v) === i).join(' to ')}.${b.stay_put ? ` TRACE also moves its map on as time passes. Without that, it finds ${both('smart_fixed_map', 'found_end')}.` : ''}`;
+  }).join(' ')} The model's part depends on our walking rules. With people who linger on steep ground, the planner alone finds ${both('smart_rings', 'old_walkers')} and the planner with the model ${both('smart', 'old_walkers')}.${b.stay_put ? ` TRACE also moves its map on as time passes. Without that, it finds ${both('smart_fixed_map', 'found_end')}.` : ''}`;
 
   const cell = (get, k) => `${range(...[low ?? high, high].map((s) => get(s)[k]))}%`;
   $('resTableNote').hidden = !low;

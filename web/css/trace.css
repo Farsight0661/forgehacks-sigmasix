@@ -298,7 +298,8 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap
 .longer { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--line); }
 .longer h2 { margin-bottom: 8px; }
 .cols { margin-top: 48px; display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
-.cols p { margin-top: 10px; color: var(--soft); max-width: 36em; }
+.cols p, .cols li { margin-top: 10px; color: var(--soft); max-width: 36em; }
+.cols ul { padding-left: 1.1em; list-style: disc; }
 details { margin-top: 40px; }
 summary { font-weight: 700; cursor: pointer; padding: 10px 0; }
 .scroll { overflow-x: auto; }
@@ -366,13 +367,14 @@ dialog .quiet { min-height: 44px; }
   .now { width: 84px; } .now b { font-size: 20px; } .now span { font-size: 13px; }
   .speed { display: none; }
   #again { padding-inline: 12px; font-size: 14px; }
-  .side { min-width: 0; padding: 10px 12px 6px; top: calc(var(--bar) + 8px); left: 8px !important; }
-  .side.b { top: calc(var(--bar) + (100svh - var(--bar) - 84px) * .46 + 8px); }
-  .rivals { flex-direction: column; right: 8px; top: calc(var(--bar) + (100svh - var(--bar) - 84px) * .46 + 8px); } .rivals button { padding-inline: 10px; font-size: 14px; }
-  .assume { left: 8px; right: 8px; translate: none; width: auto; bottom: calc(84px + (100svh - var(--bar) - 84px) * .54 + 8px); padding: 5px 8px 2px; font-size: 12px; line-height: 1.3; }
-  .side h2 { font-size: 15px; } .clock { font-size: 30px; margin-top: 2px; } .state { font-size: 14px; }
+  /* Compare on a phone stacks: status, map, odds, search switch, status, map. Nothing covers a map. main.js load() knows these heights. */
+  .side { left: 0 !important; right: 0; top: var(--bar); min-width: 0; height: 40px; padding: 0 12px; border-radius: 0; display: flex; align-items: center; gap: 12px; background: var(--ground); }
+  .side.b { top: calc(var(--bar) + (100svh - var(--bar) - 84px) / 2 + 51px); }
+  .rivals { left: 0; right: 0; height: 44px; border-radius: 0; top: calc(var(--bar) + (100svh - var(--bar) - 84px) / 2 + 7px); } .rivals button { flex: 1; font-size: 14px; }
+  .assume { left: 0; right: 0; translate: none; width: auto; height: 58px; border-radius: 0; background: var(--ground); bottom: auto; top: calc(var(--bar) + (100svh - var(--bar) - 84px) / 2 - 51px); padding: 5px 12px 2px; font-size: 12px; line-height: 1.3; }
+  .side > * { white-space: nowrap; } .side h2 { font-size: 15px; } .clock { font-size: 20px; margin: 0; } .state { font-size: 14px; margin-left: auto; }
   .verdict { bottom: 96px; width: calc(100vw - 24px); padding: 12px 14px 8px; }
-  [data-view=compare] .stage::after { left: 0; right: 0; width: auto; top: calc(46% - 2px); bottom: auto; height: 4px; }
+  [data-view=compare] .stage::after { display: none; }
   .grp { grid-template-columns: 1fr; }
   .chart { height: 300px; }
 }

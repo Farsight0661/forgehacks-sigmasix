@@ -359,7 +359,7 @@ function readouts() {
       const over = !hit && t >= plan.end;
       el.toggleAttribute('data-found', hit);
       el.querySelector('.clock').textContent = `${Math.floor(hit ? found : t)} min`;
-      el.querySelector('.state').textContent = hit ? 'Person found' : over ? 'Search ended, not found' : 'Still searching';
+      el.querySelector('.state').textContent = hit ? 'Person found' : over ? (phone.matches ? 'Not found' : 'Search ended, not found') : 'Still searching';
     };
     show($('sideA'), a, state.plan.smart);
     show($('sideB'), b, rival());
@@ -413,8 +413,11 @@ function load() {
     scene.setPlan(1, rival(), { alt: 22 });
     scene.views[0].only = null;
     const tall = phone.matches;
-    scene.views[0].rect = tall ? [0, 0, 1, 0.46] : [0, 0, 0.5, 1];
-    scene.views[1].rect = tall ? [0, 0.46, 1, 0.54] : [0.5, 0, 0.5, 1];
+    // On a phone each map has its status above it, with the odds (58) and the search switch (44) between them. See trace.css.
+    const [h, bar] = [scene.h, 40];
+    const each = (h - 2 * bar - 58 - 44) / 2;
+    scene.views[0].rect = tall ? [0, bar / h, 1, each / h] : [0, 0, 0.5, 1];
+    scene.views[1].rect = tall ? [0, 1 - each / h, 1, each / h] : [0.5, 0, 0.5, 1];
     for (const k of scene.views) Object.assign(k, { droneSize: tall ? 34 : 48, next: 5, sparse: false });
     scene.setBox(state.plan.smart.stats ? null : state.plan.box);
   }
@@ -495,7 +498,7 @@ function aim(seconds) {
     const within = (v, span, seen) => (seen * 2 >= span ? span / 2 : Math.max(seen, Math.min(span - seen, v)));
     const seen = distance * half;
     // When the whole map shows, leave room below it so a drone on the last row is in view.
-    const down = size > 6000 ? (phone.matches ? -0.13 : -0.1) : phone.matches ? 0.07 : 0;
+    const down = size > 6000 ? (phone.matches ? -0.04 : -0.1) : phone.matches ? 0.1 : 0;
     scene.look({ x: within(cx, terrain.width, seen * wide), y: within(cy, terrain.height, seen), distance, tilt: 0.16, heading: 0, seconds, shift: [0, down] });
   }
 }
@@ -606,10 +609,9 @@ function drawPins() {
       return p;
     };
     const side = state.view === 'compare';
-    if (side) { // the time card, and the switch on the right
-      const small = phone.matches;
-      taken.push([box.x, box.y, box.x + (small ? 180 : 300), box.y + (small ? 104 : 168)]);
-      if (i) taken.push([box.x + box.w - (small ? 150 : 320), box.y, box.x + box.w, box.y + (small ? 104 : 72)]);
+    if (side && !phone.matches) { // the time card, and the switch on the right
+      taken.push([box.x, box.y, box.x + 300, box.y + 168]);
+      if (i) taken.push([box.x + box.w - 320, box.y, box.x + box.w, box.y + 72]);
     }
     add('seen', side ? 'pin-tag pin-below' : 'pin-tag', 'Last seen', r.lastSeen);
     const launch = Math.hypot(r.home[0] - r.lastSeen[0], r.home[1] - r.lastSeen[1]);
