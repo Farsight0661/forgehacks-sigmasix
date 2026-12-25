@@ -14,7 +14,7 @@ export function showResults(b) {
   const end = Object.fromEntries(Object.entries(b.methods).map(([k, m]) => [k, m.found_end]));
   const hours = b.horizon_min / 60;
   $('resTag').textContent = 'Simulated searches';
-  $('resTitle').textContent = `TRACE found ${pct(end.smart)} of simulated lost people in ${hours} hours. An expanding square found ${pct(end.expanding_square)}.`;
+  $('resTitle').textContent = `With one drone, TRACE found ${pct(end.smart)} of simulated lost people in ${hours} hours. An expanding square found ${pct(end.expanding_square)}.`;
   $('resNums').replaceChildren(...[
     [b.n.toLocaleString('en-US'), `simulated people, in ${b.cases} simulated searches`],
     ...METHODS.map((m) => [pct(b.methods[m.key].found_60_min), `found in the first hour by ${m.key === 'smart' ? 'TRACE' : `the ${m.name.toLowerCase()}`}`]),
@@ -25,9 +25,10 @@ export function showResults(b) {
   }));
 
   $('resHow').textContent = `We placed simulated lost people in ${b.parks.length} parks the model had never seen and searched for them with each method. An expanding square is a standard pattern that spirals out from the last place seen. The lawnmower grid sweeps the whole map. Of the searches TRACE or the square solved, the square was first in ${pct(b.slower_share_vs_expanding_square)}.`;
-  $('resWhy').textContent = `Mostly from the route planner. Give the same planner a simple map based only on distance and it finds ${pct(end.smart_rings)}. The trained model lifts that to ${pct(end.smart)}.`;
   const other = b.different_behaviour;
-  $('resLimits').textContent = `No real search has been tested. The model learned from the same kind of simulated walking it is tested on. With people who behave differently, TRACE found ${pct(other.smart.found_end)} and the square ${pct(other.expanding_square.found_end)}. The test assumes people stay put, and a camera that spots 85% of them in the open and 50% under trees on each pass. Around Bear Lake, the model keeps long-missing hikers closer in than the simulation does.`;
+  const old = b.setups[0].old_walkers;
+  $('resWhy').textContent = `About half from the route planner and half from the trained model. An expanding square finds ${pct(end.expanding_square)}. Our planner with a simple map based only on distance finds ${pct(end.smart_rings)}. The trained model lifts that to ${pct(end.smart)}. The model's part depends on our walking rules: with people who linger on steep ground, it only lifts ${pct(old.smart_rings)} to ${pct(old.smart)}.`;
+  $('resLimits').textContent = `No real search has been tested. The model learned from the same kind of simulated walking it is tested on. In the hardest check, with people who linger on steep ground, TRACE found ${pct(old.smart)} and the square ${pct(old.expanding_square)}. With another change in behaviour, it was ${pct(other.smart.found_end)} and ${pct(other.expanding_square.found_end)}. The test assumes people stay put, and a camera that spots 85% of them in the open and 50% under trees on each pass. Around Bear Lake, the model keeps long-missing hikers closer in than the simulation does.`;
 
   new ResizeObserver(() => drawChart(b)).observe($('chart'));
 
