@@ -97,6 +97,8 @@ def main():
         "objective": "poisson", "learning_rate": 0.06, "num_leaves": 63, "lambda_l2": 5.0,
         "min_sum_hessian_in_leaf": 200.0,  # every rule must rest on about 100 people or more
         "poisson_max_delta_step": 0.7, "boost_from_average": False, "feature_fraction": 0.8,
+        # Steeper ground may never score higher just for being steep.
+        "monotone_constraints": [-1 if f == "slope_deg" else 0 for f in FEATURES], "monotone_constraints_method": "advanced",
         "metric": "poisson", "seed": args.seed, "verbosity": -1,
     }
     train = lgb.Dataset(X, y, weight=w, feature_name=FEATURES, free_raw_data=True)

@@ -47,9 +47,9 @@ class Park:
         r, c = random_last_seen(self.walk, rng, centre)
         return r - self.row0, c - self.col0
 
-    def people(self, start, subject: Subject, n: int, seed: int) -> np.ndarray:
+    def people(self, start, subject: Subject, n: int, seed: int, old_rules: bool = False) -> np.ndarray:
         """``(n, hours, 2)`` positions in search-area cells; -1 = outside it."""
-        out = simulate(self.walk, (start[0] + self.row0, start[1] + self.col0), subject, n, seed).astype("int32")
+        out = simulate(self.walk, (start[0] + self.row0, start[1] + self.col0), subject, n, seed, old_rules).astype("int32")
         gone = out[..., 0] < 0
         out[..., 0] -= self.row0
         out[..., 1] -= self.col0

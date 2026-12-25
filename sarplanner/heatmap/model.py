@@ -38,7 +38,7 @@ class LikelihoodModel:
 
     def predict(self, feats: TerrainFeatures, start_cell, subject: str, hours: float) -> Grid:
         p = self.density(feats, feats.from_start(start_cell), subject, hours)
-        inside = float(min(p.sum(), 0.99))  # rough: off by up to about 20 points in tests
+        inside = float(min(p.sum(), 0.99))
         grid = feats.terrain.new_like(
             {"probability": (p / p.sum()).astype("float32")},
             kind=KIND_HEATMAP,

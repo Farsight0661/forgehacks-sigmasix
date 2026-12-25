@@ -52,29 +52,43 @@ def expanding_square_points(air: Airspace, centre, drones: int = 1) -> list[np.n
     return done
 
 
-def fly_pattern(air: Airspace, points: list[np.ndarray], home, horizon_min: float = 180.0) -> list[Sortie]:
-    """Follow each drone's points, going home to swap whenever the battery says so."""
+def pattern_battery(air: Airspace, points: np.ndarray, home) -> tuple[int, np.ndarray]:
+    """One battery along ``points``: how many it reaches with time to get home,
+    and the flight. 0 points means even the first is out of range."""
+    usable = air.spec.usable_s
+    lo, hi = 1, len(points)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if air.sortie(points[:mid], home)[-1, 3] <= usable:
+            lo = mid
+        else:
+            hi = mid - 1
+    track = air.sortie(points[:lo], home)
+    return (0, track) if track[-1, 3] > usable else (lo, track)
+
+
+def fly_pattern(air: Airspace, points: list[np.ndarray], home, horizon_min: float = 180.0, delay_s: float = 0.0, done: list | None = None) -> list[Sortie]:
+    """Follow each drone's points, going home to swap whenever the battery says so.
+
+    ``delay_s``: when the first flight can start. ``done`` (optional) collects how
+    many points each drone reached.
+    """
     spec, sorties = air.spec, []
     for d, pts in enumerate(points):
         if len(pts) == 0:
             continue
         # Split long lines so a battery can end part-way along one.
         dense = air.fly(pts)[:, :2]
-        i, t = 0, 0.0
+        i, t, reached = 0, delay_s, 0
         while i < len(dense) and t + spec.usable_s <= horizon_min * 60 + 1:
-            lo, hi = 1, len(dense) - i  # most points that still leave time to get home
-            while lo < hi:
-                mid = (lo + hi + 1) // 2
-                if air.sortie(dense[i : i + mid], home)[-1, 3] <= spec.usable_s:
-                    lo = mid
-                else:
-                    hi = mid - 1
-            track = air.sortie(dense[i : i + lo], home)
-            if track[-1, 3] > spec.usable_s:
+            n, track = pattern_battery(air, dense[i:], home)
+            if n == 0:
                 i += 1  # too far to reach on one battery
                 continue
             s = Sortie(d + 1, t, track)
             sorties.append(s)
-            i += lo
+            i, reached = i + n, reached + n
             t = s.end_s + spec.swap_min * 60
+        if done is not None:
+            done.append(reached)
     return sorties

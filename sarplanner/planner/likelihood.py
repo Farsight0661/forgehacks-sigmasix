@@ -285,7 +285,7 @@ class ShiftedPlanners:
         return best
 
 
-def plan_mission(air: Airspace, p: np.ndarray, home_cell, horizon_min: float = 180.0, drones: int = 1, already: Looks | None = None, planner: ShiftedPlanners | None = None):
+def plan_mission(air: Airspace, p: np.ndarray, home_cell, horizon_min: float = 180.0, drones: int = 1, already: Looks | None = None, planner: ShiftedPlanners | None = None, delay_s: float = 0.0):
     """Plan battery after battery until ``horizon_min``.
 
     Returns ``(sorties, maps)``. ``maps`` holds ``(minute, heat map)`` after each
@@ -294,7 +294,7 @@ def plan_mission(air: Airspace, p: np.ndarray, home_cell, horizon_min: float = 1
     planner = planner or ShiftedPlanners(air, home_cell)
     p = np.asarray(p, dtype="float64")
     left = p * already.miss_chance() if already is not None else p.copy()
-    free = [0.0] * drones
+    free = [delay_s] * drones
     sorties: list[Sortie] = []
     maps = []
     while True:

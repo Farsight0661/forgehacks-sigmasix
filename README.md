@@ -22,6 +22,9 @@ Several drones can share one search: ask for 2 to 6 and they split the heat map.
 
 ## Does it work?
 
+> These numbers are from the first version and are being measured again after a
+> fix to how steep ground is handled (see `results/README.md`). Don't quote them.
+
 We ran **10,800 simulated searches** in three parks the model had never seen,
 with the same drone, batteries and launch point for every method:
 

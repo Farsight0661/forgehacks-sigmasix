@@ -1,15 +1,17 @@
 """Thousands of simulated searches, side by side.
 
-    python scripts/run_benchmark.py                 # the full run
-    python scripts/run_benchmark.py --cases 10      # a quick look
+    python scripts/run_benchmark.py                 # the full run, 1 to 4 drones
+    python scripts/run_benchmark.py --role train --cases 5 --out /tmp/try.json   # a quick look
 
 Each case is a random last-seen point, type of person and time missing in a
 test park the model never saw. Every method plans one mission for the case.
 Then simulated people are placed where the walking simulation says they ended
 up, and we record when each method's camera would have spotted each of them.
 
-Same for every method: drone, battery, swap time, camera, launch point (the
-road nearest the last-seen point) and luck (the same dice for the same person).
+Same for every method: number of drones, battery, swap time, camera, launch
+rules (see sarplanner/planner/launch.py) and luck (the same dice for the same
+person). Drones sharing a launch point are not checked for collisions or
+take-off spacing, for any method.
 
 People who walked out of the search area count as "not found" for everyone.
 The person is assumed to stay put during the search.
@@ -32,9 +34,9 @@ from sarplanner.heatmap.model import LikelihoodModel
 from sarplanner.heatmap.placeholder import placeholder_heatmap
 from sarplanner.heatmap.scenarios import SNAPSHOT_HOURS, Park
 from sarplanner.hikers.subjects import SUBJECTS
-from sarplanner.planner.baselines import expanding_square_points, fly_pattern, lawnmower_points
+from sarplanner.planner.baselines import expanding_square_points, lawnmower_points
 from sarplanner.planner.flight import MAX_LOOKS, Airspace, clearance, merge_looks
-from sarplanner.planner.likelihood import plan_mission
+from sarplanner.planner.launch import MODES, LaunchSites, plan_pattern, plan_smart
 
 METHODS = ("smart", "lawnmower", "expanding_square", "smart_rules", "smart_rings")
 LABELS = {
@@ -44,13 +46,10 @@ LABELS = {
     "smart_rules": "Likelihood planner on the hand-written heat map",
     "smart_rings": "Likelihood planner on distance only",
 }
+# Two stress tests: "odd" people choose their way differently, and "old" people
+# follow the first version of the walking rules, which lingered on steep slopes.
 # People who behave differently from the ones the model learned from.
 ODD_MIX = (0.15, 0.35, 0.10, 0.05, 0.35)
-
-
-def nearest_road(terrain, start):
-    road = np.argwhere(terrain["road"] == 1)
-    return road[np.hypot(*(road - start).T).argmin()] if len(road) else np.asarray(start)
 
 
 def found_minutes(looks, cells, luck):
@@ -66,7 +65,7 @@ def found_minutes(looks, cells, luck):
 
 
 def run_park(job):
-    name, cases, people, horizon, seed = job
+    name, cases, people, horizon, seed, drone_counts, launches = job
     park, model = Park.load(name), LikelihoodModel.load()
     g = park.feats.terrain
     air = Airspace(g)
@@ -77,32 +76,40 @@ def run_park(job):
         subject = list(SUBJECTS)[int(rng.integers(len(SUBJECTS)))]
         h = int(rng.integers(1, 8))  # 1 to 12 hours missing
         hours = float(SNAPSHOT_HOURS[h])
-        home = nearest_road(g, start)
         fs = park.feats.from_start(start)
+        sites = LaunchSites(g, start, fs["travel_h"])
         rings = model.rings.share(fs["distance_km"], subject, hours)
         maps = {
             "smart": model.density(park.feats, fs, subject, hours),
             "smart_rules": placeholder_heatmap(g, g.cell_center_lonlat(*start))["probability"].astype("float64"),
             "smart_rings": rings * (park.feats.walk.lake == 0),
         }
-        flights = {m: plan_mission(air, p / p.sum(), home, horizon)[0] for m, p in maps.items()}
-        flights["lawnmower"] = fly_pattern(air, lawnmower_points(air, home), home, horizon)
-        flights["expanding_square"] = fly_pattern(air, expanding_square_points(air, start), home, horizon)
+        maps = {m: p / p.sum() for m, p in maps.items()}
+        flights = {}
+        for n in drone_counts:
+            patterns = {"lawnmower": lawnmower_points(air, sites.cells[0], n), "expanding_square": expanding_square_points(air, start, n)}
+            for launch in launches:
+                for m, p in maps.items():
+                    flights[m, launch, n] = plan_smart(air, p, sites, horizon, n, launch)
+                for m, pts in patterns.items():
+                    flights[m, launch, n] = plan_pattern(air, pts, sites, horizon, launch)
         subj = SUBJECTS[subject]
         s1, s2 = (int(x) for x in rng.integers(1 << 30, size=2))
         groups = {
             "main": park.people(start, subj, people, s1)[:, h],
             "odd": park.people(start, replace(subj, behaviour_mix=ODD_MIX, speed=subj.speed * 0.8), people, s2)[:, h],
+            "old": park.people(start, subj, people, s1, old_rules=True)[:, h],
         }
         luck = rng.random(people)
-        row = {"park": name, "subject": subject, "hours": hours, "inside": int((groups["main"][:, 0] >= 0).sum())}
-        for m in METHODS:
-            looks = merge_looks(air, flights[m])
+        row = {"park": name, "subject": subject, "hours": hours, "inside": int((groups["main"][:, 0] >= 0).sum()), "t": {}}
+        for key, sorties in flights.items():
+            looks = merge_looks(air, sorties)
             for grp, cells in groups.items():
-                row[f"{grp}/{m}"] = found_minutes(looks, cells, luck)
-        lo, hi = clearance(air, flights["smart"])
-        row["clear"], row["high"] = lo, hi
-        row["longest_s"] = max(float(s.track[-1, 3]) for s in flights["smart"])
+                row["t"][(grp, *key)] = found_minutes(looks, cells, luck)
+        everything = [s for f in flights.values() for s in f]
+        row["clear"], row["high"] = clearance(air, flights["smart", launches[0], drone_counts[0]])
+        row["longest_s"] = max(float(s.track[-1, 3]) for s in everything)
+        row["last_landing_s"] = max(s.end_s for s in everything)
         rows.append(row)
     return rows
 
@@ -122,76 +129,111 @@ def sooner(a, b):
     return round(float((a[any_] < b[any_]).mean()), 4)
 
 
+def git_commit():
+    import subprocess
+
+    try:
+        head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True, check=True).stdout.strip()
+        dirty = subprocess.run(["git", "status", "--porcelain", "--", "sarplanner", "scripts", "models", "config"], cwd=REPO_ROOT, capture_output=True, text=True, check=True).stdout.strip()
+        return head + (" plus uncommitted changes" if dirty else "")
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--cases", type=int, default=120, help="cases per park")
     p.add_argument("--people", type=int, default=30, help="simulated people per case")
     p.add_argument("--horizon", type=float, default=180, help="minutes of searching")
+    p.add_argument("--drones", type=int, nargs="+", default=[1, 2, 3, 4])
+    p.add_argument("--launch", nargs="+", default=["nearest"], choices=MODES)
     p.add_argument("--workers", type=int, default=max((os.cpu_count() or 2) - 1, 1))
     p.add_argument("--seed", type=int, default=2026)
-    p.add_argument("--role", default="test", choices=["test", "validation"])
+    p.add_argument("--role", default="test", choices=["test", "validation", "train"])
     p.add_argument("--out", default=str(REPO_ROOT / "web" / "data" / "benchmark.json"))
     args = p.parse_args()
-    parks = area_names(args.role)
-    chunk = 10
+    parks, end = area_names(args.role), args.horizon
+    # The random numbers of a block of 10 cases depend only on its own seed, so
+    # runs with other drone counts or launch rules see exactly the same cases.
     jobs = [
-        (name, min(chunk, args.cases - i), args.people, args.horizon, args.seed + 1000 * k + i)
+        (name, min(10, args.cases - i), args.people, end, args.seed + 1000 * k + i, args.drones, args.launch)
         for k, name in enumerate(parks)
-        for i in range(0, args.cases, chunk)
+        for i in range(0, args.cases, 10)
     ]
     with ProcessPoolExecutor(args.workers) as pool:
         rows = [r for part in pool.map(run_park, jobs) for r in part]
 
-    minutes = list(range(int(args.horizon) + 1))
-    t = {f"{g}/{m}": np.concatenate([r[f"{g}/{m}"] for r in rows]) for g in ("main", "odd") for m in METHODS}
-    smart, mower, square = (t[f"main/{m}"] for m in ("smart", "lawnmower", "expanding_square"))
-    n = len(smart)
-
-    def by_minute(x, minute):
-        return float((x <= minute).mean())
-
-    # How sure are we? Redraw whole cases (not single people) 2,000 times.
+    minutes = list(range(int(end) + 1))
     rng = np.random.default_rng(0)
-    per_case = {m: np.array([[(r[f"main/{m}"] <= q).mean() for q in (60, args.horizon)] for r in rows]) for m in METHODS}
+    # How sure are we? Redraw whole cases (not single people) 2,000 times.
     draw = rng.integers(len(rows), size=(2000, len(rows)))
 
-    def interval(a, b, j):
-        ratio = per_case[a][draw, j].mean(1) / np.maximum(per_case[b][draw, j].mean(1), 1e-9)
-        return [round(float(v), 2) for v in np.percentile(ratio, [2.5, 97.5])]
+    def times(m, launch, n, grp="main"):
+        return np.concatenate([r["t"][grp, m, launch, n] for r in rows])
+
+    def share(m, launch, n, minute, grp="main", sel=None):
+        return round(float(np.mean([(r["t"][grp, m, launch, n] <= minute).mean() for r in (sel or rows)])), 4)
+
+    def ratio(m, launch, n, minute):
+        """TRACE's found share divided by m's, with a 95% range."""
+        a, b = (np.array([(r["t"]["main", x, launch, n] <= minute).mean() for r in rows]) for x in ("smart", m))
+        d = a[draw].mean(1) / np.maximum(b[draw].mean(1), 1e-9)
+        return round(float(a.mean() / max(b.mean(), 1e-9)), 2), [round(float(v), 2) for v in np.percentile(d, [2.5, 97.5])]
+
+    first, n0 = args.launch[0], args.drones[0]
+    smart, mower, square = (times(m, first, n0) for m in ("smart", "lawnmower", "expanding_square"))
+
+    def versus(m, launch, n):
+        r60, c60 = ratio(m, launch, n, 60)
+        r_end, c_end = ratio(m, launch, n, end)
+        return {"times_as_many_found_60_min": r60, "range95_60_min": c60, "times_as_many_found_end": r_end, "range95_end": c_end}
 
     def group(key):
-        out = {}
-        for v in sorted({r[key] for r in rows}):
-            sel = [r for r in rows if r[key] == v]
-            out[str(v)] = {"cases": len(sel), **{m: round(float(np.mean([(r[f"main/{m}"] <= args.horizon).mean() for r in sel])), 4) for m in METHODS}}
-        return out
+        return {
+            str(v): {"cases": len(sel), **{m: share(m, first, n0, end, sel=sel) for m in METHODS}}
+            for v in sorted({r[key] for r in rows})
+            for sel in [[r for r in rows if r[key] == v]]
+        }
 
-    end = args.horizon
+    def setup(launch, n):
+        others = [m for m in METHODS if m != "smart"]
+        a, b = times("smart", launch, n), times("expanding_square", launch, n)
+        return {
+            "drones": n, "launch": launch,
+            "found_60_min": {m: share(m, launch, n, 60) for m in METHODS},
+            "found_end": {m: share(m, launch, n, end) for m in METHODS},
+            "curves": {m: curve(times(m, launch, n), minutes) for m in ("smart", "lawnmower", "expanding_square")},
+            "median_min": {m: median_or_none(times(m, launch, n)) for m in ("smart", "lawnmower", "expanding_square")},
+            "smart_vs": {m: versus(m, launch, n) for m in others},
+            "faster_share_vs_expanding_square": sooner(a, b), "slower_share_vs_expanding_square": sooner(b, a),
+            "by_park": {pk: {m: share(m, launch, n, end, sel=[r for r in rows if r["park"] == pk]) for m in METHODS} for pk in parks},
+            "different_behaviour": {m: share(m, launch, n, end, "odd") for m in METHODS},
+            "old_walkers": {m: share(m, launch, n, end, "old") for m in METHODS},
+        }
+
     out = {
-        "sample": False, "simulated": True, "n": n, "cases": len(rows), "horizon_min": end, "parks": parks, "minutes": minutes,
+        "sample": False, "simulated": True, "commit": git_commit(), "seed": args.seed, "role": args.role,
+        "n": len(smart), "cases": len(rows), "horizon_min": end, "parks": parks, "minutes": minutes,
+        # The first set-up (one drone, nearest road), in the layout the page reads.
         "found_smart": curve(smart, minutes), "found_lawnmower": curve(mower, minutes), "found_expanding_square": curve(square, minutes),
         "median_min_smart": median_or_none(smart), "median_min_lawnmower": median_or_none(mower), "median_min_expanding_square": median_or_none(square),
         "faster_share": sooner(smart, mower), "faster_share_vs_expanding_square": sooner(smart, square),
         "slower_share_vs_expanding_square": sooner(square, smart),
-        "in_area_share": round(sum(r["inside"] for r in rows) / n, 4),
-        "methods": {
-            m: {"label": LABELS[m], "found_60_min": round(by_minute(t[f"main/{m}"], 60), 4), "found_end": round(by_minute(t[f"main/{m}"], end), 4)}
-            for m in METHODS
-        },
-        "smart_vs": {
-            m: {"times_as_many_found_60_min": round(by_minute(smart, 60) / max(by_minute(t[f"main/{m}"], 60), 1e-9), 2), "range95_60_min": interval("smart", m, 0),
-                "times_as_many_found_end": round(by_minute(smart, end) / max(by_minute(t[f"main/{m}"], end), 1e-9), 2), "range95_end": interval("smart", m, 1)}
-            for m in METHODS if m != "smart"
-        },
+        "in_area_share": round(sum(r["inside"] for r in rows) / len(smart), 4),
+        "methods": {m: {"label": LABELS[m], "found_60_min": share(m, first, n0, 60), "found_end": share(m, first, n0, end)} for m in METHODS},
+        "smart_vs": {m: versus(m, first, n0) for m in METHODS if m != "smart"},
         "by_park": group("park"), "by_subject": group("subject"), "by_hours_missing": group("hours"),
-        "different_behaviour": {m: {"found_60_min": round(by_minute(t[f"odd/{m}"], 60), 4), "found_end": round(by_minute(t[f"odd/{m}"], end), 4)} for m in METHODS},
+        "different_behaviour": {m: {"found_60_min": share(m, first, n0, 60, "odd"), "found_end": share(m, first, n0, end, "odd")} for m in METHODS},
+        # Every number of drones and launch rule.
+        "setups": [setup(launch, n) for launch in args.launch for n in args.drones],
         "checks": {
             "lowest_clearance_m": round(min(r["clear"] for r in rows), 1), "highest_above_ground_m": round(max(r["high"] for r in rows), 1),
-            "longest_flight_min": round(max(r["longest_s"] for r in rows) / 60, 2),
+            "longest_flight_min": round(max(r["longest_s"] for r in rows) / 60, 2), "last_landing_min": round(max(r["last_landing_s"] for r in rows) / 60, 2),
         },
         "notes": (
-            "Every lost person here is simulated, in parks the model never saw. faster_share counts only searches where at least one "
-            "of the two methods found the person. People who left the search area count as not found. The person stays put during the search."
+            f"Every lost person here is simulated, in {args.role} parks. The {len(rows)} cases are the independent tests, not the {len(smart)} people. "
+            "Compare methods only at the same number of drones. faster_share counts only searches where at least one of the two methods found the person. "
+            "People who left the search area count as not found. The person stays put during the search. Collisions and take-off spacing are not modelled."
         ),
     }
     from pathlib import Path
@@ -199,9 +241,12 @@ def main():
     path = Path(args.out)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(out, indent=1))
-    show = {k: v for k, v in out.items() if k not in ("minutes", "found_smart", "found_lawnmower", "found_expanding_square")}
-    print(json.dumps(show, indent=1))
-    print("saved", path)
+    print(f"{len(rows)} cases, {out['parks']}, commit {out['commit']}\nfound by {end:g} min (by 60 min)")
+    print(f"{'launch':8} {'drones':>6} " + " ".join(f"{m:>18}" for m in METHODS) + "   TRACE / square")
+    for s in out["setups"]:
+        v = s["smart_vs"]["expanding_square"]
+        print(f"{s['launch']:8} {s['drones']:6} " + " ".join(f"{s['found_end'][m]:9.3f} ({s['found_60_min'][m]:.3f})" for m in METHODS) + f"   {v['times_as_many_found_end']} {v['range95_end']}")
+    print(json.dumps(out["checks"]), "\nsaved", path)
 
 
 if __name__ == "__main__":

@@ -137,3 +137,21 @@ def test_crop_keeps_positions(terrain):
 def test_shipped_demo_terrain_loads():
     g = load_grid(MODEL_PATH.parent / "terrain_demo.npz")
     assert g.area_name == "demo" and g["trail"].sum() > 1000
+
+
+def test_launch_spots_are_on_the_road_and_cost_time(terrain, heat):
+    from sarplanner.planner.launch import MODES, LaunchSites, plan_pattern, plan_smart
+
+    air, feats = Airspace(terrain), TerrainFeatures(terrain)
+    sites = LaunchSites(terrain, (50, 60), feats.from_start((50, 60))["travel_h"])
+    assert all(terrain["road"][r, c] == 1 for r, c in sites.cells)
+    # 25 km/h along the road, straight up and down column 5
+    metres = abs(sites.cells[1][0] - sites.cells[0][0]) * 30
+    assert sites.drive_s[0, 1] == pytest.approx(metres / (25 / 3.6))
+    points = expanding_square_points(air, (50, 60), 2)
+    for mode in MODES:
+        for flights in (plan_smart(air, heat, sites, 60, 2, mode), plan_pattern(air, points, sites, 60, mode)):
+            assert flights and max(s.end_s for s in flights) <= 3600
+            for d in (1, 2):
+                mine = [s for s in flights if s.drone == d]
+                assert all(b.start_s >= a.end_s + air.spec.swap_min * 60 - 1 for a, b in zip(mine, mine[1:]))

@@ -2,15 +2,15 @@
   "hiker": {
     "people": 48000,
     "distance_km": {
-      "25": 1.08,
-      "50": 2.82,
-      "75": 6.45,
+      "25": 1.11,
+      "50": 2.87,
+      "75": 6.56,
       "95": "left the 16 km map"
     },
-    "uphill": 0.38,
-    "downhill": 0.48,
-    "same_level": 0.15,
-    "on_linear_feature": 0.44,
+    "uphill": 0.32,
+    "downhill": 0.52,
+    "same_level": 0.16,
+    "on_linear_feature": 0.55,
     "published": {
       "distance_km": {
         "25": 1.1,
@@ -27,15 +27,15 @@
   "child": {
     "people": 48000,
     "distance_km": {
-      "25": 0.36,
-      "50": 0.9,
-      "75": 2.19,
-      "95": 6.45
+      "25": 0.38,
+      "50": 0.96,
+      "75": 2.27,
+      "95": 6.95
     },
-    "uphill": 0.4,
-    "downhill": 0.4,
-    "same_level": 0.21,
-    "on_linear_feature": 0.36,
+    "uphill": 0.29,
+    "downhill": 0.46,
+    "same_level": 0.25,
+    "on_linear_feature": 0.51,
     "published": {
       "distance_km": {
         "25": 0.4,
@@ -48,15 +48,15 @@
   "elderly": {
     "people": 48000,
     "distance_km": {
-      "25": 0.28,
-      "50": 0.87,
-      "75": 2.42,
-      "95": 7.42
+      "25": 0.31,
+      "50": 0.96,
+      "75": 2.64,
+      "95": 8.68
     },
-    "uphill": 0.41,
-    "downhill": 0.36,
-    "same_level": 0.23,
-    "on_linear_feature": 0.3,
+    "uphill": 0.35,
+    "downhill": 0.4,
+    "same_level": 0.25,
+    "on_linear_feature": 0.41,
     "published": {
       "distance_km": {
         "25": 0.3,

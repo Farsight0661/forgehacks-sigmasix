@@ -23,6 +23,8 @@ from .subjects import Subject
 
 SNAPSHOT_HOURS = np.array([0.5, 1.0, 2.0, 3.0, 4.0, 6.0, 9.0, 12.0, 18.0, 24.0])
 
+EASE = 1.5  # how strongly people prefer ground that is quick to walk on
+STEEP = 8.0  # how strongly people avoid slopes above 20 degrees when off the trail
 HIST = 40  # cells each person remembers having just walked
 
 DR = np.array([-1, -1, 0, 1, 1, 1, 0, -1])
@@ -83,6 +85,7 @@ class WalkMap:
     building: np.ndarray
     drainage: np.ndarray  # log10 of flow accumulation
     dist_road: np.ndarray
+    tan_slope: np.ndarray
     cell_m: float
 
     @classmethod
@@ -96,13 +99,14 @@ class WalkMap:
             building=g["building"].astype("uint8"),
             drainage=np.log10(flow_accumulation(g["elevation_m"])).astype("float64"),
             dist_road=g["dist_road_m"].astype("float64"),
+            tan_slope=np.tan(np.radians(g["slope_deg"].astype("float64"))),
             cell_m=g.cell_size_m,
         )
 
 
 @nb.njit(cache=True, parallel=True)
 def _walk(elev, path, lake, water, building, drainage, dist_road, cell, r0, c0, n, seed,
-          speed, off_trail, move_q, mix_cum, stop_building, stop_water, snaps, weights):
+          speed, off_trail, move_q, mix_cum, stop_building, stop_water, snaps, weights, ease, steep, tan_slope, old_rules):
     rows, cols = elev.shape
     ns = len(snaps)
     out = np.full((n, ns, 2), -1, dtype=np.int16)  # -1 = left the wide map
@@ -144,21 +148,28 @@ def _walk(elev, path, lake, water, building, drainage, dist_road, cell, r0, c0, 
                 on_path = path[rr, cc] == 1
                 if on_path:
                     u += w[2]
-                u -= w[3] * grade
+                u -= w[3] * (grade if old_rules else min(max(grade, -0.35), 0.35))  # downhill, but not off cliffs
                 u += w[4] * (drainage[rr, cc] - drainage[r, c])
                 u += w[5] * (dist_road[r, c] - dist_road[rr, cc]) / dist
-                steep = abs(grade)
-                if not on_path and steep > 0.6:  # steeper than about 31 degrees
-                    u -= 6.0 * (steep - 0.6)
+                kmh = 6.0 * np.exp(-3.5 * abs(grade + 0.05)) * speed
+                if not on_path:
+                    kmh *= off_trail
+                if old_rules:
+                    if not on_path and abs(grade) > 0.6:
+                        u -= 6.0 * (abs(grade) - 0.6)
+                else:
+                    # People prefer easy ground. Without this they would pile up on
+                    # steep slopes, simply because crossing them takes so long.
+                    u += ease * np.log(kmh / (6.0 * speed))
+                    # Crossing a steep face is hard even when walking level along it.
+                    if not on_path and tan_slope[rr, cc] > 0.36:  # about 20 degrees
+                        u -= steep * (tan_slope[rr, cc] - 0.36)
                 for k in range(HIST):
                     if hist_r[k] == rr and hist_c[k] == cc:
                         u -= w[6]
                         break
                 score[d] = np.exp(u)
                 total += score[d]
-                kmh = 6.0 * np.exp(-3.5 * abs(grade + 0.05)) * speed
-                if not on_path:
-                    kmh *= off_trail
                 dt_h[d] = dist / 1000.0 / max(kmh, 0.15)
             if total <= 0:
                 break  # boxed in by water
@@ -194,11 +205,14 @@ def _walk(elev, path, lake, water, building, drainage, dist_road, cell, r0, c0, 
     return out
 
 
-def simulate(walk: WalkMap, start_cell, subject: Subject, n: int = 4000, seed: int = 0) -> np.ndarray:
+def simulate(walk: WalkMap, start_cell, subject: Subject, n: int = 4000, seed: int = 0, old_rules: bool = False) -> np.ndarray:
     """Positions of ``n`` lost people at each of ``SNAPSHOT_HOURS``.
 
     Returns an int array ``(n, hours, 2)`` of (row, col); -1 means the person
     walked off the map.
+
+    ``old_rules`` brings back the first version of the walkers, who lingered on
+    steep slopes. It is only used to stress-test the planner.
     """
     if walk.lake[start_cell[0], start_cell[1]]:
         raise ValueError("the last-seen point is in a lake")
@@ -206,7 +220,7 @@ def simulate(walk: WalkMap, start_cell, subject: Subject, n: int = 4000, seed: i
         walk.elev, walk.path, walk.lake, walk.water, walk.building, walk.drainage, walk.dist_road, walk.cell_m,
         int(start_cell[0]), int(start_cell[1]), n, int(seed),
         subject.speed, subject.off_trail, np.array(subject.moving_hours), np.cumsum(subject.behaviour_mix) - 1e-12,
-        subject.stop_at_building, subject.stop_at_water, SNAPSHOT_HOURS, _WEIGHTS,
+        subject.stop_at_building, subject.stop_at_water, SNAPSHOT_HOURS, _WEIGHTS, EASE, STEEP, walk.tan_slope, old_rules,
     )
 
 
