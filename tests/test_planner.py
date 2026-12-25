@@ -174,3 +174,21 @@ def test_camera_strip_is_as_wide_as_the_drone_says(terrain):
     assert air.split == 2 and air.cell == 15 and np.allclose(air.gather(air.spread(p)), p)
     with pytest.raises(ValueError, match="does not fit"):
         Airspace(terrain, DroneSpec(swath_m=77))
+
+
+def test_people_under_trees_can_have_one_chance_only(terrain):
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+    from run_benchmark import found_minutes
+
+    from sarplanner.planner.flight import Looks
+
+    air = Airspace(terrain)  # trees from column 50 (small cell 100) on
+    looks = Looks(air)
+    looks.times[60, [20, 150], :3], looks.count[60, [20, 150]] = [60, 600, 1200], 3
+    cells = np.array([[60, 20], [60, 20], [60, 150], [60, 150], [-1, -1]])
+    luck = np.array([0.9, 0.1, 0.9, 0.7, 0.9])  # found on look 1, 2, 1, 2
+    assert found_minutes(looks, cells, luck).tolist() == [1, 10, 1, 10, np.inf]
+    assert found_minutes(looks, cells, luck, one_chance=True).tolist() == [1, 10, 1, np.inf, np.inf]

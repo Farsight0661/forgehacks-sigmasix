@@ -19,7 +19,7 @@ TRACE writes. We have **not** loaded a TRACE file on a real Astro.
 | Height above ground | 100 m | Height of the thermal survey our spotting odds come from [4]. The US limit is about 120 m |
 | Camera view | 45 degrees wide, 640 dots | Maker [1]. From 100 m that is 83 m of ground, 13 cm per dot, so a person lying down is about 13 dots long. DJI's guide needs 4 dots to notice someone, 15 to recognise a person [5] |
 | Strip width | 75 m | 83 m less 10% overlap between passes. The 10% is an **assumption** |
-| Chance to spot someone in the open, per pass | 78% | A thermal drone survey of a deer herd of known size: 78% counted overall, 92% in the evening, 49% in the morning. Same lens and view, same height, twice the speed [4]. **Deer, not people**, and a count over mixed fields and woods, so this is borrowed evidence |
+| Chance to spot someone in the open, per pass | 78% | A thermal drone survey of a deer herd of known size: 78% counted overall, 92% in the evening, 49% in the morning. Same lens and view, same height, twice the speed [4]. **Deer, not people**, so this is borrowed evidence. The survey was in winter with the leaves off, at a site about 60% wooded |
 | Chance to spot someone under trees, per pass | 25% | **Our judgement between two findings.** A detector found 50% of people in single thermal images over forest, from only 30 to 35 m up [6]. Thermal cannot see through closed evergreen canopy at all [7]. We use the middle |
 | Battery change on the ground | 5 min | **Assumption** |
 | Slowing for corners | 3.5 m/s² | **Assumption** |
@@ -28,6 +28,20 @@ What this leaves out: wind, rain, false alarms, and the time of day. Thermal
 cameras work much worse on sun-warmed ground (that is the 49%). Where cliffs force
 the drone higher than 100 m, a real camera would see a wider strip in less
 detail. We keep both the same.
+
+## Does a second pass help under trees?
+
+If the drone misses someone under trees, does flying over again give a fresh 25%
+chance? If the person was only in shadow or looked away, yes. If the same branches
+hide them every time, no. Nobody has measured this, and it matters: TRACE goes back
+over likely woods more often than the search patterns do, so the "fresh chance"
+view favours it.
+
+So every benchmark run is scored both ways, from the same flights and dice: once
+with a fresh chance each pass, and once where people under trees are spotted on the
+first pass or never. **We quote the two as a range, never one alone.** This was
+decided before the runs on the test parks. TRACE itself plans as if each pass were
+a fresh chance.
 
 ## Bad day, good day
 

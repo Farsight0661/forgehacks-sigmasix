@@ -15,6 +15,11 @@ take-off spacing, for any method.
 
 People who walked out of the search area count as "not found" for everyone.
 The person is assumed to stay put during the search.
+
+Every run is scored twice from the same flights and dice. The main score gives
+each pass over someone under trees a fresh chance. The second ("trees_one_chance")
+says they are spotted on the first pass or never, because the same branches may
+hide them every time. The truth is in between, so quote the two as a range.
 """
 import os
 
@@ -52,13 +57,16 @@ LABELS = {
 ODD_MIX = (0.15, 0.35, 0.10, 0.05, 0.35)
 
 
-def found_minutes(looks, cells, luck):
+def found_minutes(looks, cells, luck, one_chance=False):
     """Minute each person is first spotted (inf = never). ``luck`` decides how
-    many looks this person needs, and is shared by every method."""
+    many looks this person needs, and is shared by every method. ``one_chance``:
+    someone under trees who is missed on the first pass is never spotted."""
     out = np.full(len(cells), np.inf)
     ok = cells[:, 0] >= 0
     r, c = cells[ok, 0], cells[ok, 1]
     need = np.floor(np.log(luck[ok]) / np.log(1 - looks.air.see[r, c])).astype(int)
+    if one_chance:
+        need = np.where((looks.air.terrain["forest"][r, c] == 1) & (need > 0), MAX_LOOKS, need)
     t = np.where(need < MAX_LOOKS, looks.times[r, c, np.minimum(need, MAX_LOOKS - 1)], np.inf)
     out[ok] = t / 60
     return out
@@ -108,6 +116,7 @@ def run_park(job):
             looks = merge_looks(air, sorties)
             for grp, cells in groups.items():
                 row["t"][(grp, *key)] = found_minutes(looks, np.where(cells < 0, -1, air.cells(cells, part)), luck)
+            row["t"][("once", *key)] = found_minutes(looks, np.where(groups["main"] < 0, -1, air.cells(groups["main"], part)), luck, one_chance=True)
         everything = [s for f in flights.values() for s in f]
         row["clear"], row["high"] = clearance(air, flights["smart", launches[0], drone_counts[0]])
         row["longest_s"] = max(float(s.track[-1, 3]) for s in everything)
@@ -177,18 +186,18 @@ def main():
     def share(m, launch, n, minute, grp="main", sel=None):
         return round(float(np.mean([(r["t"][grp, m, launch, n] <= minute).mean() for r in (sel or rows)])), 4)
 
-    def ratio(m, launch, n, minute):
+    def ratio(m, launch, n, minute, grp="main"):
         """TRACE's found share divided by m's, with a 95% range."""
-        a, b = (np.array([(r["t"]["main", x, launch, n] <= minute).mean() for r in rows]) for x in ("smart", m))
+        a, b = (np.array([(r["t"][grp, x, launch, n] <= minute).mean() for r in rows]) for x in ("smart", m))
         d = a[draw].mean(1) / np.maximum(b[draw].mean(1), 1e-9)
         return round(float(a.mean() / max(b.mean(), 1e-9)), 2), [round(float(v), 2) for v in np.percentile(d, [2.5, 97.5])]
 
     first, n0 = args.launch[0], args.drones[0]
     smart, mower, square = (times(m, first, n0) for m in ("smart", "lawnmower", "expanding_square"))
 
-    def versus(m, launch, n):
-        r60, c60 = ratio(m, launch, n, 60)
-        r_end, c_end = ratio(m, launch, n, end)
+    def versus(m, launch, n, grp="main"):
+        r60, c60 = ratio(m, launch, n, 60, grp)
+        r_end, c_end = ratio(m, launch, n, end, grp)
         return {"times_as_many_found_60_min": r60, "range95_60_min": c60, "times_as_many_found_end": r_end, "range95_end": c_end}
 
     def group(key):
@@ -208,6 +217,12 @@ def main():
             "curves": {m: curve(times(m, launch, n), minutes) for m in ("smart", "lawnmower", "expanding_square")},
             "median_min": {m: median_or_none(times(m, launch, n)) for m in ("smart", "lawnmower", "expanding_square")},
             "smart_vs": {m: versus(m, launch, n) for m in others},
+            "trees_one_chance": {
+                "found_60_min": {m: share(m, launch, n, 60, "once") for m in METHODS},
+                "found_end": {m: share(m, launch, n, end, "once") for m in METHODS},
+                "smart_vs": {m: versus(m, launch, n, "once") for m in others},
+                "by_park": {pk: {m: share(m, launch, n, end, "once", [r for r in rows if r["park"] == pk]) for m in METHODS} for pk in parks},
+            },
             "faster_share_vs_expanding_square": sooner(a, b), "slower_share_vs_expanding_square": sooner(b, a),
             "by_park": {pk: {m: share(m, launch, n, end, sel=[r for r in rows if r["park"] == pk]) for m in METHODS} for pk in parks},
             "different_behaviour": {m: share(m, launch, n, end, "odd") for m in METHODS},
@@ -236,7 +251,7 @@ def main():
         "notes": (
             f"{len(rows)} simulated searches, each scored on {args.people} simulated people ({len(smart)} in all), in {args.role} parks. "
             "Compare methods only at the same number of drones. faster_share counts only searches where at least one of the two methods found the person. "
-            "People who left the search area count as not found. The person stays put during the search. Collisions and take-off spacing are not modelled."
+            "People who left the search area count as not found. The person stays put during the search. The main score gives every pass a fresh chance; trees_one_chance gives one chance only to people under trees. Quote both as a range. Collisions and take-off spacing are not modelled."
         ),
     }
     from pathlib import Path
@@ -249,6 +264,9 @@ def main():
     for s in out["setups"]:
         v = s["smart_vs"]["expanding_square"]
         print(f"{s['launch']:8} {s['drones']:6} " + " ".join(f"{s['found_end'][m]:9.3f} ({s['found_60_min'][m]:.3f})" for m in METHODS) + f"   {v['times_as_many_found_end']} {v['range95_end']}")
+        o = s["trees_one_chance"]
+        v = o["smart_vs"]["expanding_square"]
+        print(f"{'  one chance':15} " + " ".join(f"{o['found_end'][m]:9.3f} ({o['found_60_min'][m]:.3f})" for m in METHODS) + f"   {v['times_as_many_found_end']} {v['range95_end']}")
     print(json.dumps(out["checks"]), "\nsaved", path)
 
 
