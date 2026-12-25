@@ -374,4 +374,5 @@ dialog .quiet { min-height: 44px; }
   .grp { grid-template-columns: 1fr; }
   .chart { height: 300px; }
 }
+@media (max-width: 380px) { .hundred span { white-space: normal; line-height: 1.15; min-height: 2.3em; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
