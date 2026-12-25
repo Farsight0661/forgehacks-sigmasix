@@ -84,15 +84,23 @@ def to_wpl110(m: Mission, route: DroneRoute) -> str:
 
 
 def export_mission(m: Mission, out_dir: str | Path, stem: str) -> list[Path]:
-    """Write ``<stem>_drone<N>.plan`` and ``.waypoints`` for every drone."""
+    """Write ``<stem>_drone<N>.plan`` and ``.waypoints`` for every drone.
+
+    A route that needs several batteries becomes one file per battery
+    (``<stem>_drone<N>_battery<K>.plan``), because the drone lands in between.
+    """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     written = []
-    for route in m.drones:
-        base = out_dir / f"{stem}_drone{route.drone_id}"
-        plan = base.with_suffix(".plan")
-        plan.write_text(json.dumps(to_qgc_plan(m, route), indent=2))
-        wpl = base.with_suffix(".waypoints")
-        wpl.write_text(to_wpl110(m, route))
-        written += [plan, wpl]
+    for full in m.drones:
+        batteries = sorted({w.sortie for w in full.waypoints})
+        for k in batteries:
+            # Waypoints on the ground are battery swaps; take-off and landing cover them.
+            route = DroneRoute(full.drone_id, [w for w in full.waypoints if w.sortie == k and w.alt_agl_m > 1])
+            base = out_dir / (f"{stem}_drone{full.drone_id}" + (f"_battery{k}" if len(batteries) > 1 else ""))
+            plan = base.with_suffix(".plan")
+            plan.write_text(json.dumps(to_qgc_plan(m, route), indent=2))
+            wpl = base.with_suffix(".waypoints")
+            wpl.write_text(to_wpl110(m, route))
+            written += [plan, wpl]
     return written

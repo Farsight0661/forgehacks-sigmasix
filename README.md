@@ -1,4 +1,4 @@
-# Likelihood-based search and rescue drone planner
+# TRACE: a search and rescue drone planner that looks in the likely places first
 
 ForgeHacks December 2026 · team sigmasix
 
@@ -11,13 +11,54 @@ How it works:
 
 1. **Map**: download real elevation (USGS 3DEP) and trails, roads, water,
    buildings and forest (OpenStreetMap), and combine them into one grid.
-2. **Predict**: turn the grid into a heat map of where the person probably is.
-3. **Plan**: fly to the hot spots first; compare against the lawnmower baseline.
+2. **Predict**: a model we trained turns the grid, the last-seen point, the type
+   of person and the hours missing into a heat map of where they probably are.
+3. **Plan**: fly to the hot spots first. After each battery with nothing found,
+   update the heat map and plan the next one.
 4. **Fly**: export a MAVLink mission and fly it in the PX4 + Gazebo simulator.
 5. **Show**: a 3D view of the terrain, heat map and path (CesiumJS).
 
-Stretch goal: several drones splitting the heat map between them (the waypoint
-format already supports it).
+Several drones can share one search: ask for 2 to 6 and they split the heat map.
+
+## Does it work?
+
+We ran **10,800 simulated searches** in three parks the model had never seen,
+with the same drone, batteries and launch point for every method:
+
+| Method | Found within 1 hour | Found within 3 hours |
+|---|---|---|
+| **TRACE** | **37%** | **52%** |
+| Expanding square from the last-seen point (a standard pattern) | 30% | 42% |
+| Lawnmower sweep of the whole 8 km area | 6% | 11% |
+
+So TRACE found 4.8 times as many people as the sweep, and 1.24 times as many as
+the expanding square, which is the fairer comparison because it also starts
+where the person was last seen. The expanding square still got there first in
+39% of the searches that either of them solved.
+
+Most of the gain over the square comes from planning. Swapping our trained heat
+map for a simple "distance from last seen" map in the same planner finds 49%, so
+the trained model adds about 7% more people on top.
+
+As a predictor, the model needs to search 2.3% of the map to reach half of the
+people. Distance alone needs 3.4% and our first hand-written rules needed 9.6%.
+
+What this does **not** show:
+
+* **The lost people are simulated.** Their walking is tuned to published
+  statistics from real searches (`results/hiker_check.json` compares them), but
+  the model learned from the same kind of simulation it was tested on. With
+  simulated people who behave differently, TRACE's lead over the square was 1.19
+  times. No real search has been tested.
+* **Camera and drone numbers are assumptions**, listed in `DroneSpec` in
+  `sarplanner/planner/flight.py`: for example an 85% chance of spotting someone in
+  the open on one pass, and 50% under trees.
+* The person is assumed to stay put while the drone searches.
+* Next to cliffs the drone can be up to about 280 m above the ground below it.
+  US rules normally cap drones at about 120 m, so a real flight there needs
+  permission or a lower, slower route.
+
+Details: `web/data/benchmark.json`, `results/`, and `docs/API.md`.
 
 ## Quick start
 
@@ -29,11 +70,14 @@ python -m venv .venv
 # Mac / Linux:  source .venv/bin/activate
 pip install -r requirements.txt
 
-python scripts/prepare_area.py --area demo     # download + build everything for the demo area
+python scripts/serve.py                        # then open http://localhost:8000
 python -m pytest                               # run the tests
 ```
 
-Results land in `data/processed/demo/`. Open the `.png` files to check them.
+The trained model and the demo area's terrain are included, so this works
+without downloading anything else. To plan one search and get files to look at
+or fly, run `python scripts/plan_search.py`; results land in
+`data/processed/demo/`.
 
 ## What's where
 
@@ -43,13 +87,19 @@ Results land in `data/processed/demo/`. Open the `.png` files to check them.
 | `scripts/` | Commands you run (see below) | everyone |
 | `sarplanner/formats/` | Read/write the two shared file formats. **Start here** | everyone |
 | `sarplanner/data/` | Download elevation + OSM and build the terrain grid | data |
-| `sarplanner/heatmap/` | Heat map. `placeholder.py` is a stand-in until the ML model is ready | ML |
-| `sarplanner/planner/` | Path planners. `lawnmower.py` is the baseline; `coverage.py` scores plans | planner |
+| `sarplanner/hikers/` | Simulated lost people, and the published numbers they are tuned to | ML |
+| `sarplanner/heatmap/` | The trained heat map (`model.py`). `placeholder.py` is the old hand-written one, kept to compare | ML |
+| `sarplanner/planner/` | `likelihood.py` is our planner, `baselines.py` the patterns it is compared with, `flight.py` how the drone flies and sees | planner |
+| `sarplanner/service.py` | Answers plan requests from the web page | everyone |
+| `models/` | The trained model and the demo terrain | ML |
+| `results/` | Scores from the tests | everyone |
+| `web/` | The web page (`web/data/` holds the files it reads) | front end |
 | `sarplanner/mission/` | Export waypoints to QGroundControl `.plan` / MAVLink `.waypoints` | sim |
 | `sarplanner/viz.py` | Quick preview pictures | everyone |
 | `sim/` | Notes for running PX4 + Gazebo (WSL2 on Windows) | sim |
 | `viewer/` | CesiumJS 3D view | viewer |
 | `tests/` | Automatic checks (`python -m pytest`) | everyone |
+| `docs/API.md` | What the web page sends and gets back | everyone |
 | `docs/FILE_FORMATS.md` | **The contract between parts**: grid file and waypoint list | everyone |
 | `data/` | Downloads and outputs (not saved to git) | |
 
@@ -60,6 +110,13 @@ Add `--help` to any of them for options.
 
 | Command | Does |
 |---|---|
+| `python scripts/serve.py` | Runs TRACE at http://localhost:8000 |
+| `python scripts/plan_search.py` | Plans one search; saves waypoints, QGroundControl files and pictures |
+| `python scripts/prepare_parks.py` | Downloads the terrain of all 11 parks (needed for the next four) |
+| `python scripts/check_hikers.py` | Compares simulated people with published statistics |
+| `python scripts/train_model.py` | Trains the model (about 4 minutes) |
+| `python scripts/evaluate_model.py` | Scores the model on unseen parks (about 10 minutes) |
+| `python scripts/run_benchmark.py` | The 10,800 simulated searches (about 12 minutes) |
 | `python scripts/prepare_area.py --area demo` | Runs all the steps below in order |
 | `python scripts/download_elevation.py --area demo` | USGS elevation → `data/raw/demo/elevation.tif` |
 | `python scripts/download_osm.py --area demo` | OpenStreetMap → `data/raw/demo/osm.json` |
@@ -71,19 +128,8 @@ You can also skip the config and pass a box directly:
 `python scripts/download_elevation.py --bbox -105.665 40.30 -105.63 40.327 --name mytest`
 (order is west, south, east, north).
 
-## Working in parallel
-
-Each part only needs the files from the part before it, and the demo area's
-files can be made today with the scripts above. So:
-
-* **ML / heat map**: read `terrain.npz`, write `heatmap_<name>.npz`.
-* **Planner**: read `terrain.npz` + `heatmap_placeholder.npz` now (swap in the
-  real heat map later), write a waypoint `.json`. Beat the lawnmower's
-  `probability_covered` for the same flight time.
-* **Sim / viewer**: read `lawnmower.json` / `.plan` now; the likelihood plan
-  will be the same format.
-
 ## Data sources and credit
 
 * Elevation: USGS 3D Elevation Program (public domain).
-* Map features: © OpenStreetMap contributors, ODbL.
+* Map features: © OpenStreetMap contributors, ODbL, via Overture Maps.
+* Lost-person statistics: sources listed in `sarplanner/hikers/subjects.py`.

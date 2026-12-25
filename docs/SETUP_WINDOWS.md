@@ -50,13 +50,15 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ## 4. Run it
 
 ```powershell
-python scripts\prepare_area.py --area demo
-python -m pytest
+python scripts\serve.py
 ```
 
-The first command downloads data (needs internet, about a minute) and puts
-results in `data\processed\demo\`. Open that folder in File Explorer and
-double-click the `.png` files to look at them.
+Wait for "Ready" (about a minute the first time), then open
+http://localhost:8000 in your browser. Press Ctrl+C in PowerShell to stop it.
+
+To get files you can fly in the simulator, run `python scripts\plan_search.py`.
+They land in `data\processed\demo\`; double-click the `.png` files there to
+look at the plans.
 
 ## Common problems
 

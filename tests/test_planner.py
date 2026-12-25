@@ -1,0 +1,139 @@
+"""Checks for the simulation, the model and the planner on small made-up land."""
+
+import json
+
+import numpy as np
+import pytest
+
+from sarplanner.data.build_grid import distance_to, slope_degrees
+from sarplanner.formats import Grid, Mission, load_grid, validate_mission
+from sarplanner.heatmap.features import FEATURES, TerrainFeatures
+from sarplanner.heatmap.model import MODEL_PATH, LikelihoodModel
+from sarplanner.hikers.simulate import SNAPSHOT_HOURS, WalkMap, simulate
+from sarplanner.hikers.subjects import SUBJECTS
+from sarplanner.mission.export import export_mission
+from sarplanner.planner.baselines import expanding_square_points, fly_pattern, lawnmower_points
+from sarplanner.planner.flight import Airspace, DroneSpec, clearance, merge_looks, to_mission
+from sarplanner.planner.likelihood import plan_mission
+
+
+def make_terrain(n=100, cliff=300.0):
+    r, c = np.indices((n, n))
+    elev = (1000 + 2.0 * c + np.where(r > 60, cliff, 0)).astype("float32")  # a gentle slope and a cliff
+    layers = {"elevation_m": elev, "slope_deg": slope_degrees(elev, 30.0)}
+    for k in ("trail", "road", "water", "building", "forest"):
+        layers[k] = np.zeros((n, n), "uint8")
+    layers["trail"][30, :] = 1
+    layers["road"][:, 5] = 1
+    layers["water"][10:20, 70:85] = 1  # a lake
+    layers["forest"][:, 50:] = 1
+    for k in ("trail", "road", "water"):
+        layers[f"dist_{k}_m"] = distance_to(layers[k], 30.0)
+    return Grid(layers, "EPSG:32613", 443000.0, 4465000.0, 30.0, area_name="made_up")
+
+
+@pytest.fixture(scope="module")
+def terrain():
+    return make_terrain()
+
+
+@pytest.fixture(scope="module")
+def heat(terrain):
+    r, c = np.indices(terrain.shape)
+    p = np.exp(-((r - 65) ** 2 + (c - 70) ** 2) / 150.0) + 0.5 * np.exp(-((r - 25) ** 2 + (c - 30) ** 2) / 80.0)
+    return p / p.sum()
+
+
+def test_people_stay_out_of_lakes_and_spread_with_time(terrain):
+    walk = WalkMap.from_terrain(terrain)
+    pos = simulate(walk, (30, 60), SUBJECTS["hiker"], 2000, seed=1)
+    assert pos.shape == (2000, len(SNAPSHOT_HOURS), 2)
+    spread = []
+    for h in range(len(SNAPSHOT_HOURS)):
+        q = pos[:, h][pos[:, h, 0] >= 0]
+        assert not walk.lake[q[:, 0], q[:, 1]].any()
+        d = np.hypot(q[:, 0] - 30, q[:, 1] - 60).sum() + 1e3 * (len(pos) - len(q))  # gone = far
+        spread.append(d)
+    assert spread == sorted(spread)
+    assert np.array_equal(pos, simulate(walk, (30, 60), SUBJECTS["hiker"], 2000, seed=1))
+
+
+def test_flights_respect_battery_and_terrain(terrain, heat):
+    air = Airspace(terrain, DroneSpec(battery_min=15))
+    home = (50, 5)
+    smart, maps = plan_mission(air, heat, home, horizon_min=80)
+    mower = fly_pattern(air, lawnmower_points(air, home), home, 80)
+    square = fly_pattern(air, expanding_square_points(air, (50, 50)), home, 80)
+    for sorties in (smart, mower, square):
+        assert len(sorties) >= 3
+        for s in sorties:
+            assert s.track[-1, 3] <= air.spec.usable_s
+            assert np.allclose(s.track[[0, -1], :2], home)
+            assert (np.diff(s.track[:, 3]) >= 0).all()
+        assert clearance(air, sorties)[0] >= air.spec.min_clear_m - 1
+        assert sorties[-1].end_s <= 80 * 60
+    for a, b in zip(smart, smart[1:]):
+        assert b.start_s == pytest.approx(a.end_s + air.spec.swap_min * 60)
+    for _, m in maps:
+        assert m.sum() == pytest.approx(1.0)
+    cover = [merge_looks(air, s).found_by(heat, [80])[0] for s in (smart, mower)]
+    assert cover[0] > cover[1]
+
+
+def test_found_by_matches_miss_chance(terrain, heat):
+    air = Airspace(terrain)
+    sorties, _ = plan_mission(air, heat, (50, 5), horizon_min=60)
+    looks = merge_looks(air, sorties)
+    assert looks.found_by(heat, [1e6])[0] == pytest.approx(1 - (heat * looks.miss_chance()).sum())
+    curve = looks.found_by(heat, range(61))
+    assert curve[0] == 0 and (np.diff(curve) >= 0).all()
+
+
+def test_two_drones_find_more(terrain, heat):
+    air = Airspace(terrain)
+    one, two = (merge_looks(air, plan_mission(air, heat, (50, 5), 30, drones=n)[0]).found_by(heat, [30])[0] for n in (1, 2))
+    assert two > one
+
+
+def test_mission_format_and_one_file_per_battery(terrain, heat, tmp_path):
+    air = Airspace(terrain, DroneSpec(battery_min=15))
+    sorties, _ = plan_mission(air, heat, (50, 5), horizon_min=50)
+    m = to_mission(air, sorties, (50, 5), "likelihood")
+    validate_mission(m)
+    m = Mission.from_dict(json.loads(json.dumps(m.to_dict())))
+    w = m.drones[0].waypoints
+    assert all(a.t_s <= b.t_s for a, b in zip(w, w[1:]))
+    swaps = [x for x in w if x.hold_s > 0]
+    assert len(swaps) == len(sorties) - 1
+    assert all(x.hold_s == pytest.approx(300, abs=1) and x.alt_agl_m == 0 for x in swaps)
+    files = export_mission(m, tmp_path, "likelihood")
+    assert len([f for f in files if f.suffix == ".plan"]) == len(sorties)
+
+
+@pytest.mark.skipif(not MODEL_PATH.exists(), reason="no trained model")
+def test_model_gives_a_valid_heat_map(terrain):
+    model, feats = LikelihoodModel.load(), TerrainFeatures(terrain)
+    assert feats.matrix(feats.from_start((30, 60)), "child", 2.0).shape == (terrain.rows * terrain.cols, len(FEATURES))
+    p = model.predict(feats, (30, 60), "hiker", 1.0)["probability"]
+    assert p[feats.walk.lake == 1].sum() == 0
+
+
+@pytest.mark.skipif(not MODEL_PATH.exists(), reason="no trained model")
+def test_heat_map_spreads_as_time_passes():
+    model, feats = LikelihoodModel.load(), TerrainFeatures(load_grid(MODEL_PATH.parent / "terrain_demo.npz"))
+    r, c = np.indices(feats.terrain.shape)
+    d = np.hypot(r - 138, c - 150)
+    far = [(model.predict(feats, (138, 150), "elderly", h)["probability"] * d).sum() for h in (0.5, 1.0, 3.0)]
+    assert far == sorted(far)
+
+
+def test_crop_keeps_positions(terrain):
+    part = terrain.crop(20, 30, 40, 50)
+    assert part.shape == (40, 50)
+    assert np.allclose(part.cell_center_xy(0, 0), terrain.cell_center_xy(20, 30))
+    assert part["elevation_m"][3, 4] == terrain["elevation_m"][23, 34]
+
+
+def test_shipped_demo_terrain_loads():
+    g = load_grid(MODEL_PATH.parent / "terrain_demo.npz")
+    assert g.area_name == "demo" and g["trail"].sum() > 1000

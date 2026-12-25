@@ -5,21 +5,95 @@
 # https://boundingbox.klokantech.com (choose "CSV" at the bottom; the numbers
 # come out in the order west,south,east,north, which is what we use here).
 #
-# Keep areas small while testing (a few km across). Elevation data only covers
-# the United States (USGS 3DEP).
+# Elevation data only covers the United States (USGS 3DEP).
+#
+# "role" says how the likelihood model uses a park:
+#   train       the model learns from simulated lost people here
+#   validation  used to choose settings, never to learn from
+#   test        never seen until the final score, so the score is honest
+# The demo area is a test park: the model has never seen it.
 
 areas:
   demo:
-    description: About 3 km x 3 km around Bear Lake, Rocky Mountain National Park, Colorado
+    description: About 8 km x 8 km around Bear Lake, Rocky Mountain National Park, Colorado
+    role: test
     # [west, south, east, north] in degrees (longitude, latitude)
-    bbox: [-105.665, 40.300, -105.630, 40.327]
-    # Size of one grid cell in metres. 30 is quick; 10 matches the source data.
+    bbox: [-105.6970, 40.2750, -105.6000, 40.3490]
     cell_size_m: 30
     # Where the missing person was last seen [longitude, latitude].
-    # The placeholder heat map and the planners use it.
     last_known_point: [-105.6455, 40.3120]
     # Where the drone takes off [longitude, latitude].
     home: [-105.6440, 40.3105]
+
+  smokies:
+    description: About 8 km x 8 km around Mount Le Conte, Great Smoky Mountains National Park, Tennessee
+    role: test
+    # [west, south, east, north] in degrees (longitude, latitude)
+    bbox: [-83.4892, 35.6140, -83.4008, 35.6860]
+    cell_size_m: 30
+
+  cascades:
+    description: About 8 km x 8 km around Rainy Pass, North Cascades, Washington
+    role: test
+    # [west, south, east, north] in degrees (longitude, latitude)
+    bbox: [-120.7742, 48.4740, -120.6658, 48.5460]
+    cell_size_m: 30
+
+  lassen:
+    description: About 8 km x 8 km around Lassen Peak, Lassen Volcanic National Park, California
+    role: validation
+    # [west, south, east, north] in degrees (longitude, latitude)
+    bbox: [-121.5372, 40.4440, -121.4428, 40.5160]
+    cell_size_m: 30
+
+  teton:
+    description: About 8 km x 8 km around Jenny Lake, Grand Teton National Park, Wyoming
+    role: train
+    # [west, south, east, north] in degrees (longitude, latitude)
+    bbox: [-110.8047, 43.7160, -110.7053, 43.7880]
+    cell_size_m: 30
+
+  rainier:
+    description: About 8 km x 8 km around Paradise, Mount Rainier National Park, Washington
+    role: train
+    # [west, south, east, north] in degrees (longitude, latitude)
+    bbox: [-121.7875, 46.7440, -121.6825, 46.8160]
+    cell_size_m: 30
+
+  glacier:
+    description: About 8 km x 8 km around Many Glacier, Glacier National Park, Montana
+    role: train
+    # [west, south, east, north] in degrees (longitude, latitude)
+    bbox: [-113.7345, 48.7540, -113.6255, 48.8260]
+    cell_size_m: 30
+
+  olympic:
+    description: About 8 km x 8 km around Sol Duc, Olympic National Park, Washington
+    role: train
+    # [west, south, east, north] in degrees (longitude, latitude)
+    bbox: [-123.8836, 47.9140, -123.7764, 47.9860]
+    cell_size_m: 30
+
+  shenandoah:
+    description: About 8 km x 8 km around Old Rag, Shenandoah National Park, Virginia
+    role: train
+    # [west, south, east, north] in degrees (longitude, latitude)
+    bbox: [-78.3759, 38.5190, -78.2841, 38.5910]
+    cell_size_m: 30
+
+  whites:
+    description: About 8 km x 8 km around Franconia Notch, White Mountains, New Hampshire
+    role: train
+    # [west, south, east, north] in degrees (longitude, latitude)
+    bbox: [-71.7151, 44.1060, -71.6149, 44.1780]
+    cell_size_m: 30
+
+  yosemite:
+    description: About 8 km x 8 km around Yosemite Valley, Yosemite National Park, California
+    role: train
+    # [west, south, east, north] in degrees (longitude, latitude)
+    bbox: [-119.6054, 37.6990, -119.5146, 37.7710]
+    cell_size_m: 30
 
   tiny:
     description: About 1.2 km x 1.2 km (inside demo), for quick tests
