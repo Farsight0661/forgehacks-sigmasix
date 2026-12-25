@@ -8,7 +8,7 @@
 
 // swath: metres of ground the camera sees. seeOpen, seeTrees: chance that one pass spots someone.
 // Keep these the same as DroneSpec in sarplanner/planner/flight.py.
-export const FLIGHT = { speed: 10, swath: 150, agl: 100, swapMin: 3, horizonMin: 240, seeOpen: 0.85, seeTrees: 0.5 };
+export const FLIGHT = { speed: 10, swath: 75, agl: 100, swapMin: 5, horizonMin: 240, seeOpen: 0.78, seeTrees: 0.25 };
 
 export const SUBJECTS = {
   hiker: { label: 'Hiker', reach: 1.0, cap: 9, trail: 2.4, roam: 0.55 },

@@ -44,6 +44,10 @@ export function showResults(b, long) {
       : signs.includes(1) ? 'TRACE finds more lost people only if repeat looks help' : 'TRACE did not beat a standard search';
   $('resSub').textContent = `Each picture is 100 simulated lost people. The bright ones were found.${low ? ' Nobody has measured how much a second look through trees helps, so we tested both ways.' : ''}`;
   $('resEarly').hidden = !!low;
+  // The stress test that hurts most: people who follow our first walking rules, scored at the low end.
+  const worst = (low ?? high).old_walkers;
+  $('resCaution').hidden = worst.smart > worst.expanding_square;
+  $('resCaution').textContent = `In one test the lead disappears. With people who follow our first walking rules, which were flawed, and second looks that never help, TRACE finds ${whole(worst.smart)} of 100 and the spiral ${whole(worst.expanding_square)}.`;
   $('resPeople').replaceChildren(...views.map((v) => {
     const row = document.createElement('section');
     const than = v.sign ? `${Math.abs(v.gap)} ${v.sign > 0 ? 'more' : 'fewer'} than` : 'about as many as';
@@ -68,7 +72,7 @@ export function showResults(b, long) {
     table($('resLongTable'), ['People found', ...METHODS.map((m) => m.name)], rows);
   }
 
-  $('resHow').textContent = `We hid ${b.n.toLocaleString('en-US')} simulated people in ${b.cases} searches, in ${b.parks.length} parks the model had never seen. Every search got the same drone, batteries and launch point. The standard spiral, also called an expanding square, circles outward from the last place seen. The lawnmower grid sweeps the whole map in straight lines.${b.stay_put ? ` People still on the move at launch kept walking. ${pct(b.walked_on_during_search_share)} of all the simulated people ended the search in a different place.` : ''}`;
+  $('resHow').textContent = `We hid ${b.n.toLocaleString('en-US')} simulated people in ${b.cases} searches, in ${b.parks.length} parks the model had never learned from. Every search got the same drone, batteries and launch point. The standard spiral, also called an expanding square, circles outward from the last place seen. The lawnmower grid sweeps the whole map in straight lines.${b.stay_put ? ` People still on the move at launch kept walking. ${pct(b.walked_on_during_search_share)} of all the simulated people ended the search in a different place.` : ''}`;
   const both = (k, of, from = high) => `${range(...[from.trees_one_chance ?? from, from].map((s) => s[of][k]), ' to ')} in 100`;
   const parked = b.stay_put?.setups[0];
   $('resLimits').replaceChildren(...[
@@ -76,7 +80,7 @@ export function showResults(b, long) {
     `The simulated people move by the same kind of rules the model learned from. When we changed those rules so people linger on steep ground, TRACE found ${both('smart', 'old_walkers')} and the spiral ${both('expanding_square', 'old_walkers')}.`,
     parked ? `If people stay where they were at launch, TRACE finds ${both('smart', 'found_end', parked)} and the spiral ${both('expanding_square', 'found_end', parked)}.` : 'The test assumes people stay put.',
     `The test assumes a camera that spots ${pct(FLIGHT.seeOpen)} of people in the open and ${pct(FLIGHT.seeTrees)} under trees.`,
-    'Around Bear Lake, the model keeps long-missing hikers closer in than the simulation does.',
+    'Bear Lake, one of the parks, prompted a design change after we saw plans for it, so it is not fully unseen. The model also keeps long-missing hikers there closer in than the simulation does.',
   ].map((text) => make('li', text)));
   $('resDrone').hidden = !low;
 
@@ -104,7 +108,7 @@ export function showResults(b, long) {
   $('resWhy').textContent = `We also flew our route planner without the trained model, using a simple map based only on distance. ${views.map(({ title, score: { found_end: f } }) => {
     const [spiral, planner, trace] = ['expanding_square', 'smart_rings', 'smart'].map((k) => whole(f[k]));
     return `${title ? `${title}, the` : 'The'} spiral finds ${spiral} in 100, the planner alone ${planner}, and the planner with the model ${trace}.`;
-  }).join(' ')} The model's part depends on our walking rules. With people who linger on steep ground, the planner alone finds ${both('smart_rings', 'old_walkers')} and the planner with the model ${both('smart', 'old_walkers')}.${b.stay_put ? ` TRACE also moves its map on as time passes. Without that, it finds ${both('smart_fixed_map', 'found_end')}.` : ''}`;
+  }).join(' ')} The model's part depends on our walking rules. With people who linger on steep ground, the planner alone finds ${both('smart_rings', 'old_walkers')} and the planner with the model ${both('smart', 'old_walkers')}.${b.stay_put ? ` TRACE also moves its map on as time passes. ${views.every(({ score: { found_end: f } }) => f.smart - f.smart_fixed_map < 0.005) ? 'That matches how people behave, but it did not find more of them.' : ''} Without it, TRACE finds ${both('smart_fixed_map', 'found_end')}.` : ''}`;
 
   const cell = (get, k) => `${range(...[low ?? high, high].map((s) => get(s)[k]))}%`;
   $('resTableNote').hidden = !low;

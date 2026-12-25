@@ -693,7 +693,7 @@ state.hero = saved ?? planLocally(terrain, { lastSeen: terrain.last_seen, home: 
 state.heat = state.hero.heat;
 preview();
 const results = (name) => fetch(`data/${name}.json`).then((r) => r.json());
-results('benchmark').then(async (b) => showResults(b, b.stay_put && await results('benchmark_12h'))).catch((e) => { console.warn(e); $('resTitle').textContent = 'No test results yet'; });
+results('benchmark').then(async (b) => showResults(b, b.stay_put && await results('benchmark_12h').catch(() => null))).catch((e) => { console.warn(e); $('resTitle').textContent = 'No test results yet'; });
 go();
 
 addEventListener('resize', () => { scene?.resize(); load(); if (state.view === 'home') drawHome(); });
