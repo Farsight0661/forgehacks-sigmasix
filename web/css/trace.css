@@ -116,7 +116,7 @@ h1[tabindex]:focus { outline: 0; }
 .split p { margin-top: 18px; font-size: 18px; font-weight: 500; max-width: 28em; }
 .split .flat { aspect-ratio: 1.55; }
 .foot { display: grid; gap: 10px; font-size: 15px; color: var(--soft); }
-.brandline { display: flex; align-items: center; gap: 10px; font-size: 18px; color: var(--ink); }
+.brandline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 18px; color: var(--ink); }
 .brandline svg { width: 30px; height: 30px; color: var(--neon); }
 .brandline b { font-weight: 900; letter-spacing: .05em; }
 

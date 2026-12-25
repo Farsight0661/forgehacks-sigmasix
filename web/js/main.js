@@ -308,7 +308,7 @@ function readouts() {
     });
   }
   if (state.view === 'compare' && state.plan) {
-    $('nowP').textContent = state.typical ? 'Typical example' : 'Random person';
+    $('nowP').textContent = !state.typical ? 'Random person' : state.person.close ? 'Typical example' : 'Near-typical example';
     const a = foundAt(state.plan.smart, state.person);
     const b = foundAt(state.plan.lawn, state.person);
     const show = (el, found, plan) => {

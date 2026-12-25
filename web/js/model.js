@@ -446,9 +446,9 @@ export function typicalPerson(plan, rnd) {
   const clear = (q, m) => [[plan.smart, q.a], [plan.lawn, q.b]].every(([p, t]) => p.routes.every((r) => missed(r, q.who, t) > m));
   for (const metres of [180, 150, 120]) {
     const fit = all.find((q) => clear(q, metres));
-    if (fit && off(fit) < 0.12) return fit.who;
+    if (fit && off(fit) < 0.12) return { ...fit.who, close: true };
   }
-  if (all.length) return all[0].who;
+  if (all.length) return { ...all[0].who, close: off(all[0]) < 0.12 };
   return drawPerson(plan.heat, rnd);
 }
 
