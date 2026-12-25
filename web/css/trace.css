@@ -115,6 +115,14 @@ body:not([data-view=home]) .open, [data-view=home] nav a[href="#plan"] { display
 .how .r { fill: none; stroke: #fff; stroke-width: 3.5; stroke-linejoin: round; }
 .how h3 { font-size: 23px; margin: 16px 0 8px; }
 .how li p { color: var(--soft); max-width: 24em; }
+.load ol { margin-top: 44px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px; counter-reset: step; }
+.load li { counter-increment: step; padding-top: 18px; border-top: 3px solid var(--ink); }
+.load li::before { content: counter(step); display: block; font-size: 44px; font-weight: 900; line-height: 1; }
+.load h3 { font-size: 23px; margin: 10px 0 8px; }
+.load li p { color: var(--soft); }
+.load dl { margin-top: 48px; display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+.load dt { font-size: 18px; font-weight: 800; }
+.load dd { margin-top: 4px; max-width: 32em; }
 .split { display: grid; grid-template-columns: 1fr 1.1fr; gap: 56px; align-items: center; }
 .split p { margin-top: 18px; font-size: 18px; font-weight: 500; max-width: 28em; }
 .split .flat { aspect-ratio: 1.55; }
@@ -177,7 +185,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 .fleet small { color: var(--soft); font-size: 14px; font-weight: 500; }
 .fleet i { grid-column: 2 / -1; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--ink) var(--at), #3a474a 0); }
 #fleetHint { margin: -6px 0 10px; }
-#exportBtn { margin-top: 10px; }
+#exportBtn { margin-top: 14px; }
 .source { margin-top: 14px; }
 
 .tools { position: fixed; z-index: 9; right: 16px; top: calc(var(--bar) + 16px); display: flex; border-radius: 6px; overflow: clip; box-shadow: 0 0 0 1px var(--edge); background: var(--ground); }
@@ -272,13 +280,20 @@ table { border-collapse: collapse; min-width: 420px; }
 th, td { text-align: right; padding: 8px 20px 5px 0; border-bottom: 1px solid var(--line); }
 th:first-child, td:first-child { text-align: left; }
 
-dialog { width: min(480px, calc(100vw - 32px)); max-height: 80vh; padding: 28px; border: 0; border-radius: 10px; background: var(--raised); color: var(--ink); box-shadow: 0 0 0 1px var(--edge), 0 24px 80px #000; }
+dialog { width: min(540px, calc(100vw - 32px)); max-height: 88vh; padding: 28px; border: 0; border-radius: 10px; background: var(--raised); color: var(--ink); box-shadow: 0 0 0 1px var(--edge), 0 24px 80px #000; }
 dialog::backdrop { background: #050708b0; }
 dialog h2 { font-size: 24px; }
 dialog p { margin-top: 8px; }
 dialog .acts { margin-top: 16px; }
 dialog .acts button { flex: 1; min-height: 48px; }
-dialog li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+dialog h3 { font-size: 16px; margin-top: 18px; }
+dialog .steps { margin-top: 14px; padding-left: 22px; list-style: decimal; }
+dialog .steps li { padding: 3px 0 3px 4px; }
+dialog .steps li::marker { font-weight: 800; }
+dialog .before { margin-top: 16px; padding: 2px 16px 12px; border-radius: 6px; background: var(--ground); }
+dialog .before h3 { margin-top: 14px; }
+dialog .before p { margin-top: 6px; font-size: 15px; color: var(--soft); }
+dialog #fileList li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 dialog ul { margin: 14px 0; }
 dialog small { display: block; color: var(--soft); font-size: 14px; }
 dialog .quiet { min-height: 44px; }
@@ -302,6 +317,7 @@ dialog .quiet { min-height: 44px; }
   .live { left: 20px; right: 20px; bottom: 10px; padding: 0; background: none; color: var(--soft); }
   .band { padding-inline: 20px; }
   .spread, .pair, .how ol, .split, .cols { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .load ol, .load dl { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .spread { gap: 20px; }
   .spread .flat { aspect-ratio: 1.5; }
   .nums { grid-template-columns: 1fr 1fr; }

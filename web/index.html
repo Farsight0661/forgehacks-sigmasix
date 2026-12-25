@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>TRACE drone search planner</title>
-<meta name="claude:search" content="TRACE, a drone search and rescue planner. Click where a lost person was last seen on a 3D map of Bear Lake, set how long they have been missing, and it draws a likelihood map and plans drone flights. It plays the plan beside a lawnmower sweep and charts simulated searches. Dark terrain with neon orange elevation contours.">
+<meta name="claude:search" content="TRACE, a drone search and rescue planner. Click where a lost person was last seen on a 3D map of Bear Lake, set how long they have been missing, and it draws a likelihood map and plans drone flights that save as QGroundControl mission files for a real drone. It plays the plan beside a lawnmower sweep and charts simulated searches. Dark terrain with neon orange elevation contours.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cg fill='none' stroke='%23ff5f1f' stroke-width='5'%3E%3Ccircle cx='24' cy='24' r='20'/%3E%3Ccircle cx='25' cy='24' r='10'/%3E%3C/g%3E%3C/svg%3E">
 <meta name="color-scheme" content="dark">
@@ -42,7 +42,7 @@
   <div class="hero">
     <div class="pitch">
       <h1>Drone search that starts where people are likeliest to be</h1>
-      <p>TRACE predicts where a lost hiker has gone, then plans the drone flights that check those places first.</p>
+      <p>TRACE predicts where a lost hiker has gone and plans flights that check those places first. Save the plan as mission files and load them onto a real drone.</p>
       <p class="acts"><a class="go" href="#plan">Open the planner</a><a class="quiet" href="#compare">Watch it race a grid sweep</a></p>
     </div>
     <p class="live" id="heroNote">Live preview: 3 drones, hiker missing 3 hours, Bear Lake, Colorado</p>
@@ -74,14 +74,31 @@
         <li><svg viewBox="0 0 120 80" aria-hidden="true"><g class="h"><rect x="12" y="44" width="16" height="16" opacity=".25"/><rect x="30" y="44" width="16" height="16" opacity=".5"/><rect x="48" y="44" width="16" height="16"/><rect x="66" y="44" width="16" height="16" opacity=".75"/><rect x="30" y="26" width="16" height="16" opacity=".25"/><rect x="48" y="26" width="16" height="16" opacity=".7"/><rect x="66" y="26" width="16" height="16"/><rect x="84" y="26" width="16" height="16" opacity=".6"/><rect x="66" y="8" width="16" height="16" opacity=".45"/><rect x="84" y="8" width="16" height="16" opacity=".85"/></g></svg>
           <h3>A trained model scores the ground</h3><p>TRACE's own model learns from thousands of simulated lost hikers on real terrain, then rates every square of the map.</p></li>
         <li><svg viewBox="0 0 120 80" aria-hidden="true"><path class="r" d="M14 66 34 48l18 8 16-22 18 4 18-24"/><use href="#quad" x="88" y="0" width="30" height="30"/></svg>
-          <h3>Drones fly the likeliest ground first</h3><p>Each route stays at least 100 metres above the slopes, returns for battery swaps and saves as a mission file for QGroundControl.</p></li>
+          <h3>Drones fly the likeliest ground first</h3><p>Each route stays at least 100 metres above the slopes, returns for battery swaps and saves as a file you can load onto a real drone.</p></li>
       </ol>
+    </div>
+  </div>
+
+  <div class="band load" id="load">
+    <div class="wrap">
+      <h2>Load the flights onto a real drone</h2>
+      <p class="lede">TRACE saves each flight as a mission file for <a href="https://qgroundcontrol.com" target="_blank" rel="noopener">QGroundControl</a>, the free app that sends routes to drones running PX4 autopilot software.</p>
+      <ol>
+        <li><h3>Save the files</h3><p>Plan a search in TRACE and save its mission files, one for each battery.</p></li>
+        <li><h3>Connect the drone</h3><p>Open QGroundControl on a laptop and connect by USB or telemetry radio.</p></li>
+        <li><h3>Open the file</h3><p>In Plan view, choose Open and pick the file. Check the whole route on the map.</p></li>
+        <li><h3>Upload</h3><p>Press Upload. The route is now on the drone, ready for its pilot.</p></li>
+      </ol>
+      <dl>
+        <div><dt>Today</dt><dd>Mission files, loaded through QGroundControl. We have not flown one on a real drone yet.</dd></div>
+        <div><dt>Next</dt><dd>Sending flights straight from TRACE to the drone, with no file step. This is not built yet.</dd></div>
+      </dl>
     </div>
   </div>
 
   <div class="band paper">
     <div class="wrap split">
-      <div><h2>Next: inspecting power lines and roads</h2>
+      <div><h2>Later: inspecting power lines and roads</h2>
         <p>The terrain clearance and battery planning would carry over. The likelihood map would become a corridor to follow, like Bear Lake Road shown here. This is not built yet.</p></div>
       <canvas id="corridor" class="flat" role="img" aria-label="Contour map with Bear Lake Road highlighted as an inspection route"></canvas>
     </div>
@@ -132,10 +149,11 @@
       <h1 id="doneTitle" tabindex="-1"></h1>
       <p class="recap"><span id="recap"></span> <button type="button" class="text" id="change">Change</button></p>
       <dl class="facts" id="facts"></dl>
+      <button type="button" class="go" id="exportBtn">Save files for your drone</button>
+      <p class="hint">Load these flights onto a real drone with the free QGroundControl app.</p>
       <h2>Drones</h2><p class="hint" id="fleetHint">Pick one to see its route alone</p>
       <ul class="fleet" id="fleetList"></ul>
-      <a class="go" href="#compare">Compare with a grid sweep</a>
-      <button type="button" class="quiet" id="exportBtn">Save mission files</button>
+      <a class="quiet" href="#compare">Compare with a grid sweep</a>
       <p class="hint source" id="source"></p>
     </div>
   </aside>
@@ -183,7 +201,17 @@
 </section>
 </main>
 
-<dialog id="files" aria-labelledby="filesT"><form method="dialog"><h2 id="filesT">Save mission files</h2><p>One file for each battery. Open it in QGroundControl with Plan, then Open.</p><p class="acts"><button type="button" class="go" id="saveAll"></button><button class="quiet" value="close">Close</button></p><p class="hint" id="fileNote" role="status"></p><ul id="fileList"></ul></form></dialog>
+<dialog id="files" aria-labelledby="filesT"><form method="dialog"><h2 id="filesT">Load these flights onto a drone</h2>
+  <ol class="steps">
+    <li>Save the files below and unzip them. Each one is a single battery's flight.</li>
+    <li>Open <a href="https://qgroundcontrol.com" target="_blank" rel="noopener">QGroundControl</a> on a laptop and connect the drone.</li>
+    <li>In Plan view, choose Open and pick that drone's battery 1 file.</li>
+    <li>Check the route on the map, then press Upload.</li>
+    <li>After each battery swap, open and upload that drone's next file.</li>
+  </ol>
+  <p class="acts"><button type="button" class="go" id="saveAll" autofocus></button><button class="quiet" value="close">Close</button></p><p class="hint" id="fileNote" role="status"></p>
+  <div class="before"><h3>Before you fly</h3><p>Take off from the launch point on the map, because every height is measured from there. The files are written for PX4 drones and have not been flown on a real one yet. Rocky Mountain National Park does not allow drones without its permission.</p></div>
+  <h3>Or save one flight</h3><ul id="fileList"></ul></form></dialog>
 
 <script>
 // If the app cannot start, say so. A landing page whose buttons do nothing is worse.
