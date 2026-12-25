@@ -41,7 +41,8 @@ export function showResults(b) {
   $('resTitle').textContent = signs.every((s) => s > 0) ? 'TRACE finds more lost people than a standard search'
     : signs.every((s) => s >= 0) && signs.includes(1) ? 'TRACE finds as many lost people as a standard search, or more'
       : signs.includes(1) ? 'TRACE finds more lost people only if repeat looks help' : 'TRACE did not beat a standard search';
-  $('resSub').textContent = `Each picture is 100 simulated lost people. The coloured ones were found.${low ? ' Nobody has measured how much a second look through trees helps, so we tested both ways.' : ''}`;
+  $('resSub').textContent = `Each picture is 100 simulated lost people. The bright ones were found.${low ? ' Nobody has measured how much a second look through trees helps, so we tested both ways.' : ''}`;
+  $('resEarly').hidden = !!low;
   $('resPeople').replaceChildren(...views.map((v) => {
     const row = document.createElement('section');
     const n = Math.abs(v.gap);
