@@ -6,7 +6,9 @@
 //
 // Coordinates everywhere: metres east (x) and south (y) of the map's north-west corner.
 
-export const FLIGHT = { speed: 10, swath: 150, agl: 100, swapMin: 3, horizonMin: 240 };
+// swath: metres of ground the camera sees. seeOpen, seeTrees: chance that one pass spots someone.
+// Keep these the same as DroneSpec in sarplanner/planner/flight.py.
+export const FLIGHT = { speed: 10, swath: 150, agl: 100, swapMin: 3, horizonMin: 240, seeOpen: 0.85, seeTrees: 0.5 };
 
 export const SUBJECTS = {
   hiker: { label: 'Hiker', reach: 1.0, cap: 9, trail: 2.4, roam: 0.55 },
@@ -334,16 +336,16 @@ export function planLawnmower(terrain, box, { home, drones, battery }) {
 }
 
 /** First minute each cell is seen from above. Unseen cells hold 9999. */
-export function coverTimes(heat, routes) {
+export function coverTimes(heat, routes, swath = FLIGHT.swath) {
   const { rows, cols, step } = heat;
   const seen = new Float32Array(rows * cols).fill(9999);
-  const reach = FLIGHT.swath / 2 + 12;
+  const reach = swath / 2 + 4; // a little over, so rounding leaves no gaps between strips
   const k = Math.ceil(reach / step);
   for (const { points } of routes) {
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1];
       const b = points[i];
-      const n = Math.max(1, Math.ceil(metres([a.x, a.y], [b.x, b.y]) / 40));
+      const n = Math.max(1, Math.ceil(metres([a.x, a.y], [b.x, b.y]) / (swath / 4)));
       for (let j = 0; j <= n; j++) {
         const u = j / n;
         const x = a.x + (b.x - a.x) * u;
@@ -364,8 +366,8 @@ export function coverTimes(heat, routes) {
 }
 
 /** Everything the screens need to know about one set of routes. */
-export function assess(heat, routes) {
-  const seen = coverTimes(heat, routes);
+export function assess(heat, routes, swath) {
+  const seen = coverTimes(heat, routes, swath);
   const end = Math.max(...routes.map((r) => r.points[r.points.length - 1].t));
   const byMinute = new Float32Array(Math.ceil(end) + 1);
   for (let i = 0; i < seen.length; i++) if (seen[i] < 9999) byMinute[Math.min(byMinute.length - 1, Math.ceil(seen[i]))] += heat.p[i];
@@ -417,10 +419,16 @@ export function random(seed) {
 
 /** A pretend lost person, placed at random according to the heat map. */
 export function drawPerson(heat, rnd) {
+  // The planner's own cells when we have them: a very likely one, moved by half a cell, would change the odds.
+  const from = heat.own ?? heat;
   let u = rnd();
   let i = 0;
-  while (i < heat.p.length - 1 && (u -= heat.p[i]) > 0) i++;
-  return { cell: i, x: ((i % heat.cols) + 0.15 + rnd() * 0.7) * heat.step, y: (Math.floor(i / heat.cols) + 0.15 + rnd() * 0.7) * heat.step, luck: 1 - rnd() };
+  while (i < from.p.length - 1 && (u -= from.p[i]) > 0) i++;
+  const c = (i % from.cols) + rnd();
+  const r = Math.floor(i / from.cols) + rnd();
+  const [x, y] = heat.own ? heat.own.place(c, r) : [c * heat.step, r * heat.step];
+  const cell = Math.min(heat.rows - 1, Math.floor(y / heat.step)) * heat.cols + Math.min(heat.cols - 1, Math.floor(x / heat.step));
+  return { cell, x, y, luck: 1 - rnd() };
 }
 
 /**
@@ -484,7 +492,7 @@ function looksAt(plan, { x, y }) {
       if (!len) continue;
       // The stretch of this leg within camera reach of the spot.
       const mid = ((x - a.x) * dx + (y - a.y) * dy) / len;
-      const off = (FLIGHT.swath / 2) ** 2 - (a.x + mid * dx - x) ** 2 - (a.y + mid * dy - y) ** 2;
+      const off = ((plan.stats?.swath_m ?? FLIGHT.swath) / 2) ** 2 - (a.x + mid * dx - x) ** 2 - (a.y + mid * dy - y) ** 2;
       if (off < 0) continue;
       const half = Math.sqrt(off / len);
       const from = Math.max(0, mid - half);

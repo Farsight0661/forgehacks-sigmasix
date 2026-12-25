@@ -252,7 +252,7 @@ export class Scene {
     // A finer grid than the maths uses, so the searched strip has smooth edges.
     const step = 24;
     const fine = { step, rows: Math.round(this.terrain.height / step), cols: Math.round(this.terrain.width / step) };
-    const seen = coverTimes(fine, plan.routes);
+    const seen = coverTimes(fine, plan.routes, plan.stats?.swath_m);
     view.seen = this.makeTexture(fine.rows, fine.cols, NEVER);
     for (let i = 0; i < seen.length; i++) view.seen.image.data[i] = THREE.DataUtils.toHalfFloat(seen[i]);
     view.seen.minFilter = view.seen.magFilter = THREE.NearestFilter;

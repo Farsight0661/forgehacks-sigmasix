@@ -1,6 +1,6 @@
 // Talks to the Python server when there is one, and to the in-browser stand-in when not.
 
-import { assess, planLocally, searchBox } from './model.js';
+import { FLIGHT, assess, planLocally, searchBox } from './model.js';
 
 let live = false;
 
@@ -50,7 +50,12 @@ function readHeat(terrain, h) {
     }
   }
   for (let i = 0; i < p.length; i++) p[i] /= sum;
-  return { rows, cols, step, p, inside: h.chance_inside_area ?? 1 };
+  const all = h.values.reduce((a, b) => a + b, 0);
+  const own = {
+    rows: h.rows, cols: h.cols, p: Float64Array.from(h.values, (v) => v / all),
+    place: (c, r) => fromLonLat(terrain, ...toLonLat(frame, c, r)),
+  };
+  return { rows, cols, step, p, own, inside: h.chance_inside_area ?? 1 };
 }
 
 /** A sar-waypoints mission as routes this page can play back. */
@@ -91,7 +96,7 @@ export function readPlan(terrain, reply) {
   const [x, y] = request.home;
   const grounded = assess(heat, [{ points: [{ x, y, t: 0 }, { x, y, t: 0.01 }], swaps: [] }]);
   const read = (m) => m && {
-    ...assess(heat, readMission(terrain, m)), spotChance: terrain.spotChance,
+    ...assess(heat, readMission(terrain, m), m.stats?.swath_m), spotChance: terrain.spotChance,
     // The planner's own curve allows for people the camera misses. Ours does not.
     byMinute: Float32Array.from(m.found_by_minute), stats: m.stats, homeHeight: m.home.alt_amsl_m,
   };
@@ -101,7 +106,7 @@ export function readPlan(terrain, reply) {
   };
 }
 
-/** Lets a pretend person be missed the way the planner assumes: 85% spotted in the open, 50% under trees. */
+/** Lets a pretend person be missed the way the planner assumes: more often under trees than in the open. */
 export async function loadForest(terrain) {
   const r = await fetch('data/forest.json');
   const f = await r.json();
@@ -110,7 +115,7 @@ export async function loadForest(terrain) {
   terrain.spotChance = (x, y) => {
     const [c, r2] = fromLonLat(frame, ...toLonLat(terrain, x, y)).map(Math.floor);
     const i = r2 * f.cols + c;
-    return (bits[i >> 3] >> (7 - (i & 7))) & 1 ? 0.5 : 0.85;
+    return (bits[i >> 3] >> (7 - (i & 7))) & 1 ? FLIGHT.seeTrees : FLIGHT.seeOpen;
   };
 }
 

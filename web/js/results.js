@@ -1,5 +1,7 @@
 // The batch results page. Reads web/data/benchmark.json (see docs/API.md).
 
+import { FLIGHT } from './model.js';
+
 const $ = (id) => document.getElementById(id);
 const pct = (v) => `${Math.round(v * 100)}%`;
 const make = (tag, text, props) => Object.assign(document.createElement(tag), { textContent: text, ...props });
@@ -28,7 +30,7 @@ export function showResults(b) {
   const other = b.different_behaviour;
   const old = b.setups[0].old_walkers;
   $('resWhy').textContent = `About half from the route planner and half from the trained model. An expanding square finds ${pct(end.expanding_square)}. Our planner with a simple map based only on distance finds ${pct(end.smart_rings)}. The trained model lifts that to ${pct(end.smart)}. The model's part depends on our walking rules: with people who linger on steep ground, it only lifts ${pct(old.smart_rings)} to ${pct(old.smart)}.`;
-  $('resLimits').textContent = `No real search has been tested. The model learned from the same kind of simulated walking it is tested on. In the hardest check, with people who linger on steep ground, TRACE found ${pct(old.smart)} and the square ${pct(old.expanding_square)}. With another change in behaviour, it was ${pct(other.smart.found_end)} and ${pct(other.expanding_square.found_end)}. The test assumes people stay put, and a camera that spots 85% of them in the open and 50% under trees on each pass. Around Bear Lake, the model keeps long-missing hikers closer in than the simulation does.`;
+  $('resLimits').textContent = `No real search has been tested. The model learned from the same kind of simulated walking it is tested on. In the hardest check, with people who linger on steep ground, TRACE found ${pct(old.smart)} and the square ${pct(old.expanding_square)}. With another change in behaviour, it was ${pct(other.smart.found_end)} and ${pct(other.expanding_square.found_end)}. The test assumes people stay put, and a camera that spots ${pct(FLIGHT.seeOpen)} of them in the open and ${pct(FLIGHT.seeTrees)} under trees on each pass. Around Bear Lake, the model keeps long-missing hikers closer in than the simulation does.`;
 
   new ResizeObserver(() => drawChart(b)).observe($('chart'));
 
