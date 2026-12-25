@@ -273,7 +273,7 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap
 .chart .end { fill: var(--ink); font-size: 16px; font-weight: 700; }
 .tip { position: absolute; top: 0; padding: 10px 12px 7px; border-radius: 5px; background: #fff; color: #0b0f10; font-size: 14px; font-weight: 600; pointer-events: none; white-space: nowrap; }
 .tip b { display: block; }
-#groups { margin-top: 20px; display: grid; gap: 18px; }
+.groups { margin-top: 20px; display: grid; gap: 18px; }
 .grp { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 6px 16px; }
 .grp > b { font-weight: 700; }
 .grp div { display: grid; gap: 4px; }

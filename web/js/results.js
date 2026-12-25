@@ -16,7 +16,7 @@ export function showResults(b) {
   $('resTag').textContent = 'Simulated searches';
   $('resTitle').textContent = `TRACE found ${pct(end.smart)} of simulated lost people in ${hours} hours. An expanding square found ${pct(end.expanding_square)}.`;
   $('resNums').replaceChildren(...[
-    [b.n.toLocaleString('en-US'), 'simulated searches'],
+    [b.n.toLocaleString('en-US'), `simulated people, in ${b.cases} simulated searches`],
     ...METHODS.map((m) => [pct(b.methods[m.key].found_60_min), `found in the first hour by ${m.key === 'smart' ? 'TRACE' : `the ${m.name.toLowerCase()}`}`]),
   ].map(([big, small]) => {
     const d = document.createElement('div');
@@ -31,23 +31,33 @@ export function showResults(b) {
 
   new ResizeObserver(() => drawChart(b)).observe($('chart'));
 
-  $('groups').replaceChildren(...Object.entries(b.by_hours_missing).map(([h, g]) => {
-    const row = make('div', '', { className: 'grp' });
-    const bars = document.createElement('div');
-    for (const m of METHODS) {
-      const p = document.createElement('p');
-      p.style.setProperty('--w', g[m.key]);
-      p.append(make('span', `${pct(g[m.key])} ${m.name}`));
-      bars.append(p);
-    }
-    row.append(make('b', Number(h) === 1 ? '1 hour' : `${Number(h)} hours`), bars);
-    return row;
-  }));
+  const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  bars($('groups'), Object.entries(b.by_hours_missing).map(([h, g]) => [count(Number(h), 'hour'), g]));
+  // Same launch rule as the headline numbers, so only the number of drones changes.
+  const fleets = (b.setups ?? []).filter((s) => s.launch === b.setups[0].launch);
+  $('fleetFig').hidden = fleets.length < 2;
+  bars($('fleets'), fleets.map((s) => [count(s.drones, 'drone'), s.found_end]));
 
   table($('resTable'), ['Minutes since launch', ...METHODS.map((m) => m.name)],
     b.minutes.flatMap((t, i) => (t % 15 ? [] : [[t, ...METHODS.map((m) => pct(b[`found_${m.key}`][i]))]])));
   table($('resMethods'), ['Every method tested', 'Found in 1 hour', `Found in ${hours} hours`],
     Object.values(b.methods).map((m) => [m.label, pct(m.found_60_min), pct(m.found_end)]));
+}
+
+/** One row for each [label, share found by method]. */
+function bars(el, rows) {
+  el.replaceChildren(...rows.map(([label, found]) => {
+    const row = make('div', '', { className: 'grp' });
+    const stack = document.createElement('div');
+    for (const m of METHODS) {
+      const p = document.createElement('p');
+      p.style.setProperty('--w', found[m.key]);
+      p.append(make('span', `${pct(found[m.key])} ${m.name}`));
+      stack.append(p);
+    }
+    row.append(make('b', label), stack);
+    return row;
+  }));
 }
 
 function table(el, head, rows) {

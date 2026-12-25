@@ -75,8 +75,10 @@ async function preview() {
   if (state.asked !== asked) return; // the answers changed again while this loaded
   state.heat = trained?.heat ?? predict(terrain, r);
   state.guess = !trained;
-  const size = `${areaForHalf(state.heat).toFixed(1)} km²`;
-  $('areaOut').textContent = trained ? `Half of simulated people like this end up within ${size}.`
+  const half = areaForHalf(state.heat);
+  const size = half && `${half.toFixed(1)} km²`;
+  $('areaOut').textContent = half == null ? 'They may have left this map. More than half of simulated people like this do.'
+    : trained ? `Half of simulated people like this end up within ${size}.`
     : `Quick estimate: half of people like this end up within ${size}.${usingServer() || shelfSize() < 2 ? '' : ' Plans from the trained model are saved here for the starting point, 1 drone, and 1, 3 or 6 hours.'}`;
   showGuess();
   if (state.view === 'plan' && !state.plan) scene?.setHeat(state.heat, r.lastSeen);
@@ -641,7 +643,8 @@ async function drawHome() {
     c.setAttribute('role', 'img');
     c.setAttribute('aria-label', `Likelihood map ${hoursText(hours)} after the person was last seen`);
     const p = document.createElement('p');
-    p.append(hoursText(hours), Object.assign(document.createElement('b'), { textContent: `${areaForHalf(heat).toFixed(1)} km²` }));
+    const half = areaForHalf(heat);
+    p.append(hoursText(hours), Object.assign(document.createElement('b'), { textContent: half == null ? 'May have left this map' : `${half.toFixed(1)} km²` }));
     d.append(c, p);
     requestAnimationFrame(() => drawFlat(c, terrain, { centre, span: 6400, heat, points: [{ at: terrain.last_seen }] }));
     return d;
