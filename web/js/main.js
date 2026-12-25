@@ -434,7 +434,7 @@ function showRival() {
   $('assume').textContent = `Of 100 simulated people here, only TRACE finds ${a}, only the ${short} finds ${o}, both find ${b}${speed}, and neither finds ${100 - a - b - o}.`;
   const { smart, horizon } = state.plan;
   const found = (p) => range(shareAt(p, horizon, p.byMinuteLow), shareAt(p, horizon));
-  if (smart.byMinuteLow) $('assume').textContent = `Of 100 simulated people here, TRACE finds ${found(smart)} and the ${short} ${found(rival())}. Only the ${short} finds ${range(Math.min(other, otherOnce), Math.max(other, otherOnce))}. ${RANGE}`;
+  if (smart.byMinuteLow) $('assume').textContent = `Of 100 simulated people here, TRACE finds ${found(smart)} and the ${short} ${found(rival())}. Only the ${short} finds ${range(Math.min(other, otherOnce), Math.max(other, otherOnce))}. ${RANGE} The replay uses the high end.`;
   $('sideB').querySelector('h2').textContent = RIVALS[key].name;
   $('rivals').hidden = !state.plan.square || !state.plan.lawn;
   for (const b of $('rivals').children) b.setAttribute('aria-pressed', b.dataset.rival === key);
