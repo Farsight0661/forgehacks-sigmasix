@@ -2,8 +2,9 @@
 so comparisons between planners are fair: same speed, battery, camera, terrain
 clearance and battery swap time.
 
-The numbers in ``DroneSpec`` are assumptions about a small search drone, not
-measurements of a specific one. Change them there and everything follows.
+The defaults describe one real drone and camera: a Freefly Astro carrying the
+Wiris Pro thermal camera. Every source, and every number that is still our own
+assumption, is listed in docs/DRONE.md. ``SPECS`` holds the other set-ups we test.
 """
 
 from __future__ import annotations
@@ -21,23 +22,33 @@ MAX_LOOKS = 8
 
 @dataclass(frozen=True)
 class DroneSpec:
-    cruise_mps: float = 10.0
-    climb_mps: float = 4.0
-    descend_mps: float = 3.0
+    cruise_mps: float = 10.0  # Astro's default speed on a mission
+    climb_mps: float = 4.0  # Astro on a mission
+    descend_mps: float = 3.0  # Astro on a mission
     accel_mps2: float = 3.5  # how hard it brakes and speeds up around corners
-    battery_min: float = 25.0
+    battery_min: float = 25.0  # maker: 25 to 30 minutes with this camera
     reserve: float = 0.2  # share of the battery never planned for
     swap_min: float = 5.0  # time on the ground to change battery
-    swath_m: float = 150.0  # width of ground the camera sees
+    swath_m: float = 75.0  # the camera sees 83 m from 100 m up; 10% is overlap
     agl_m: float = 100.0  # target height above the ground right below
     min_clear_m: float = 60.0  # never closer than this to any ground nearby
     leg_m: float = 150.0  # longest gap between waypoints
-    see_open: float = 0.85  # chance one pass spots a person in the open
-    see_forest: float = 0.50  # chance one pass spots a person under trees
+    see_open: float = 0.78  # chance one pass spots a person in the open
+    see_forest: float = 0.25  # chance one pass spots a person under trees
 
     @property
     def usable_s(self) -> float:
         return self.battery_min * 60 * (1 - self.reserve)
+
+
+# The same drone on a bad day and on a good day, and the numbers we guessed before
+# looking up real drones (they reproduce results/benchmark_v2.json).
+SPECS = {
+    "astro": DroneSpec(),
+    "cautious": DroneSpec(cruise_mps=5.0, battery_min=20.0, reserve=0.3, see_open=0.49, see_forest=0.10),
+    "optimistic": DroneSpec(cruise_mps=15.0, battery_min=30.0, see_open=0.92, see_forest=0.50),
+    "first_guess": DroneSpec(swath_m=150.0, see_open=0.85, see_forest=0.50),
+}
 
 
 @nb.njit(cache=True)
@@ -124,12 +135,28 @@ def _look(track, looks, n_looks, last, t0, radius, every_s=60.0):
                     last[rr, cc] = t
 
 
+def _split(swath_m: float, cell_m: float) -> int:
+    for k in range(1, 7):
+        n = swath_m * k / cell_m
+        if abs(n - round(n)) < 1e-6 and round(n) % 2 == 1:
+            return k
+    raise ValueError(f"a {swath_m:g} m strip does not fit {cell_m:g} m cells; try a multiple of 5 m")
+
+
 class Airspace:
-    """One area prepared for flying: safe heights and how visible people are."""
+    """One area prepared for flying: safe heights and how visible people are.
+
+    The camera strip must be a whole, odd number of cells wide, or flights along
+    cell centres would see more ground than they should. So each map cell is split
+    into ``split`` x ``split`` smaller ones when needed. Everything that flies uses
+    the small cells: convert with ``cells`` (positions) and ``spread`` (heat maps).
+    """
 
     def __init__(self, terrain: Grid, spec: DroneSpec = DroneSpec()):
         from scipy import ndimage
 
+        self.split = _split(spec.swath_m, terrain.cell_size_m)
+        terrain = terrain.refine(self.split, ("elevation_m", "forest"))
         self.terrain, self.spec = terrain, spec
         self.elev = terrain["elevation_m"].astype("float64")
         self.cell = float(terrain.cell_size_m)
@@ -139,6 +166,19 @@ class Airspace:
         near = ndimage.maximum_filter(self.elev, size=k)
         self.high = np.maximum(self.elev, near - (spec.agl_m - spec.min_clear_m))
         self.see = np.where(terrain["forest"] == 1, spec.see_forest, spec.see_open)
+
+    def cells(self, rc, part=0):
+        """Map cells to small cells. ``part`` picks which one inside the map cell."""
+        return np.asarray(rc) * self.split + part
+
+    def spread(self, p: np.ndarray) -> np.ndarray:
+        """A heat map on the small cells, with the same total."""
+        return np.repeat(np.repeat(p, self.split, 0), self.split, 1) / self.split**2
+
+    def gather(self, p: np.ndarray) -> np.ndarray:
+        """Back from small cells to map cells, with the same total."""
+        k = self.split
+        return p.reshape(p.shape[0] // k, k, p.shape[1] // k, k).sum((1, 3))
 
     def fly(self, rc) -> np.ndarray:
         s = self.spec
@@ -209,10 +249,10 @@ def merge_looks(air: Airspace, sorties: list[Sortie]) -> Looks:
     for s in sorties:
         one = Looks(air)
         one.add(s)
-        parts.append(one)
+        parts.append(one.times[..., : max(int(one.count.max()), 1)].copy())
     out = Looks(air)
     if parts:
-        times = np.sort(np.concatenate([p.times[..., : max(int(p.count.max()), 1)] for p in parts], axis=2), axis=2)[..., :MAX_LOOKS]
+        times = np.sort(np.concatenate(parts, axis=2), axis=2)[..., :MAX_LOOKS]
         out.times[..., : times.shape[2]] = times
         out.count = np.isfinite(out.times).sum(axis=2)
     return out

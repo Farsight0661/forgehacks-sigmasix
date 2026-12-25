@@ -82,17 +82,18 @@ class PlanService:
             start = tuple(int(v) for v in land[((land - start) ** 2).sum(1).argmin()])
         home = self._cell(g, req["home"], "home") if req.get("home") else self._default_home(g, start)
         air = Airspace(g, DroneSpec(battery_min=battery))
+        seen, home = (tuple(int(v) for v in air.cells(x)) for x in (start, home))
 
         heat = self.model.predict(feats, start, subject, hours)
         p = heat["probability"].astype("float64")
-        p /= p.sum()
+        p = air.spread(p / p.sum())
         already = self._already(air, req.get("searched"))
         now = p * already.miss_chance() if already else p
         shown = now / now.sum()
 
         smart, maps = plan_mission(air, now, home, horizon, drones, planner=ShiftedPlanners(air, home))
         mower = fly_pattern(air, lawnmower_points(air, home, drones), home, horizon)
-        square = fly_pattern(air, expanding_square_points(air, start, drones), home, horizon)
+        square = fly_pattern(air, expanding_square_points(air, seen, drones), home, horizon)
         if not smart:
             raise BadRequest("the battery is too small to fly a search from this launch point")
         minutes = list(range(int(horizon) + 1))
@@ -113,8 +114,8 @@ class PlanService:
         return {
             "request": {**req, "area": name, "subject": subject, "hours_missing": hours, "battery_min": battery, "horizon_min": horizon, "drones": drones},
             "minutes": minutes,
-            "heatmap": {**frame, "values": _values(shown), "chance_inside_area": heat.extra["chance_inside_area"]},
-            "updates": [_small(g, minute, m) for minute, m in maps],
+            "heatmap": {**frame, "values": _values(air.gather(shown)), "chance_inside_area": heat.extra["chance_inside_area"]},
+            "updates": [_small(g, minute, air.gather(m)) for minute, m in maps],
             "smart": mission(smart, "likelihood"),
             "lawnmower": mission(mower, "lawnmower"),
             "expanding_square": mission(square, "expanding_square"),

@@ -52,7 +52,7 @@ class LaunchSites:
         from scipy.sparse import coo_matrix
         from scipy.sparse.csgraph import dijkstra
 
-        self.team = team
+        self.team, self.split = team, 1
         self.last_seen, self.travel_h = (int(last_seen[0]), int(last_seen[1])), travel_h
         road = terrain["road"] == 1
         cells = np.argwhere(road)
@@ -85,6 +85,12 @@ class LaunchSites:
         self.cells = cells[chosen]  # [0] is the road nearest the last-seen point
         self.drive_s = np.array([m[chosen] for m in metres]) / (team.drive_kmh / 3.6)
 
+    def on(self, air: Airspace) -> "LaunchSites":
+        """The same spots in the airspace's own (smaller) cells."""
+        self.cells, self.last_seen = air.cells(self.cells), tuple(int(v) for v in air.cells(self.last_seen))
+        self.split *= air.split
+        return self
+
     def choices(self, mode: str) -> list[tuple[tuple[int, int], float]]:
         """(launch cell, seconds before the first flight) for one shared spot."""
         near = (int(self.cells[0][0]), int(self.cells[0][1]))
@@ -93,7 +99,7 @@ class LaunchSites:
         if mode == "hike":
             if self.travel_h is None:
                 raise ValueError("hike needs travel_h")
-            walk = float(self.travel_h[near]) / self.team.walk_speed * 3600 + self.team.pack_and_setup_min * 60
+            walk = float(self.travel_h[near[0] // self.split, near[1] // self.split]) / self.team.walk_speed * 3600 + self.team.pack_and_setup_min * 60
             return [(near, 0.0), (self.last_seen, walk)]
         return [((int(c[0]), int(c[1])), float(self.drive_s[0, i])) for i, c in enumerate(self.cells)]
 

@@ -24,7 +24,7 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 import argparse
 import json
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import replace
+from dataclasses import asdict, replace
 
 import _setup_path  # noqa: F401
 import numpy as np
@@ -35,7 +35,7 @@ from sarplanner.heatmap.placeholder import placeholder_heatmap
 from sarplanner.heatmap.scenarios import SNAPSHOT_HOURS, Park
 from sarplanner.hikers.subjects import SUBJECTS
 from sarplanner.planner.baselines import expanding_square_points, lawnmower_points
-from sarplanner.planner.flight import MAX_LOOKS, Airspace, clearance, merge_looks
+from sarplanner.planner.flight import MAX_LOOKS, SPECS, Airspace, clearance, merge_looks
 from sarplanner.planner.launch import MODES, LaunchSites, plan_pattern, plan_smart
 
 METHODS = ("smart", "lawnmower", "expanding_square", "smart_rules", "smart_rings")
@@ -65,10 +65,10 @@ def found_minutes(looks, cells, luck):
 
 
 def run_park(job):
-    name, cases, people, horizon, seed, drone_counts, launches = job
+    name, cases, people, horizon, seed, drone_counts, launches, spec = job
     park, model = Park.load(name), LikelihoodModel.load()
     g = park.feats.terrain
-    air = Airspace(g)
+    air = Airspace(g, SPECS[spec])
     rng = np.random.default_rng(seed)
     rows = []
     for i in range(cases):
@@ -77,17 +77,17 @@ def run_park(job):
         h = int(rng.integers(1, 8))  # 1 to 12 hours missing
         hours = float(SNAPSHOT_HOURS[h])
         fs = park.feats.from_start(start)
-        sites = LaunchSites(g, start, fs["travel_h"])
+        sites = LaunchSites(g, start, fs["travel_h"]).on(air)
         rings = model.rings.share(fs["distance_km"], subject, hours)
         maps = {
             "smart": model.density(park.feats, fs, subject, hours),
             "smart_rules": placeholder_heatmap(g, g.cell_center_lonlat(*start))["probability"].astype("float64"),
             "smart_rings": rings * (park.feats.walk.lake == 0),
         }
-        maps = {m: p / p.sum() for m, p in maps.items()}
+        maps = {m: air.spread(p / p.sum()) for m, p in maps.items()}
         flights = {}
         for n in drone_counts:
-            patterns = {"lawnmower": lawnmower_points(air, sites.cells[0], n), "expanding_square": expanding_square_points(air, start, n)}
+            patterns = {"lawnmower": lawnmower_points(air, sites.cells[0], n), "expanding_square": expanding_square_points(air, sites.last_seen, n)}
             for launch in launches:
                 for m, p in maps.items():
                     flights[m, launch, n] = plan_smart(air, p, sites, horizon, n, launch)
@@ -101,11 +101,13 @@ def run_park(job):
             "old": park.people(start, subj, people, s1, old_rules=True)[:, h],
         }
         luck = rng.random(people)
+        # Where in the map cell each person is, when the camera needs smaller cells.
+        part = np.random.default_rng(s1).integers(air.split, size=(people, 2))
         row = {"park": name, "subject": subject, "hours": hours, "inside": int((groups["main"][:, 0] >= 0).sum()), "t": {}}
         for key, sorties in flights.items():
             looks = merge_looks(air, sorties)
             for grp, cells in groups.items():
-                row["t"][(grp, *key)] = found_minutes(looks, cells, luck)
+                row["t"][(grp, *key)] = found_minutes(looks, np.where(cells < 0, -1, air.cells(cells, part)), luck)
         everything = [s for f in flights.values() for s in f]
         row["clear"], row["high"] = clearance(air, flights["smart", launches[0], drone_counts[0]])
         row["longest_s"] = max(float(s.track[-1, 3]) for s in everything)
@@ -147,6 +149,7 @@ def main():
     p.add_argument("--horizon", type=float, default=180, help="minutes of searching")
     p.add_argument("--drones", type=int, nargs="+", default=[1, 2, 3, 4])
     p.add_argument("--launch", nargs="+", default=["nearest"], choices=MODES)
+    p.add_argument("--spec", default="astro", choices=list(SPECS), help="which drone settings (docs/DRONE.md)")
     p.add_argument("--workers", type=int, default=max((os.cpu_count() or 2) - 1, 1))
     p.add_argument("--seed", type=int, default=2026)
     p.add_argument("--role", default="test", choices=["test", "validation", "train"])
@@ -156,7 +159,7 @@ def main():
     # The random numbers of a block of 10 cases depend only on its own seed, so
     # runs with other drone counts or launch rules see exactly the same cases.
     jobs = [
-        (name, min(10, args.cases - i), args.people, end, args.seed + 1000 * k + i, args.drones, args.launch)
+        (name, min(10, args.cases - i), args.people, end, args.seed + 1000 * k + i, args.drones, args.launch, args.spec)
         for k, name in enumerate(parks)
         for i in range(0, args.cases, 10)
     ]
@@ -212,7 +215,7 @@ def main():
         }
 
     out = {
-        "sample": False, "simulated": True, "commit": git_commit(), "seed": args.seed, "role": args.role,
+        "sample": False, "simulated": True, "commit": git_commit(), "seed": args.seed, "spec": {"name": args.spec, **asdict(SPECS[args.spec])}, "role": args.role,
         "n": len(smart), "cases": len(rows), "horizon_min": end, "parks": parks, "minutes": minutes,
         # The first set-up (one drone, nearest road), in the layout the page reads.
         "found_smart": curve(smart, minutes), "found_lawnmower": curve(mower, minutes), "found_expanding_square": curve(square, minutes),

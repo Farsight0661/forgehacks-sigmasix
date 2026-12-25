@@ -148,6 +148,14 @@ class Grid:
             layer_info=layer_info or {},
         )
 
+    def refine(self, k: int, names) -> "Grid":
+        """The layers ``names`` with every cell cut into k x k smaller cells."""
+        if k == 1:
+            return self
+        g = self.new_like({n: np.repeat(np.repeat(self.layers[n], k, 0), k, 1) for n in names}, self.kind)
+        g.cell_size_m = self.cell_size_m / k
+        return g
+
     def crop(self, row0: int, col0: int, rows: int, cols: int) -> "Grid":
         """The part of this grid that starts at (row0, col0)."""
         if row0 < 0 or col0 < 0 or row0 + rows > self.rows or col0 + cols > self.cols:

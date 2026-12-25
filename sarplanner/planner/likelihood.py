@@ -9,7 +9,7 @@ planned around the ones already in the air, so they spread out on their own.
 
 The search is a *beam search*: the map becomes a lattice of points one camera
 width apart, all routes grow one step at a time, and only the most promising
-few hundred survive each quarter minute of flight.
+few hundred survive each lattice step of flight.
 """
 
 from __future__ import annotations
@@ -232,7 +232,7 @@ class LikelihoodPlanner:
         pull = self.pull * ndimage.gaussian_filter(value, 2.0, mode="constant").ravel()
         path, _ = _beam(
             value.ravel(), self.alt, self.step_m, s.cruise_mps, s.climb_mps, s.descend_mps, s.accel_mps2, self.home_i,
-            self.t_out, self.via_out, self.t_back, budget, starts, pull, self.width, 15.0, self.early,
+            self.t_out, self.via_out, self.t_back, budget, starts, pull, self.width, self.step_m / s.cruise_mps, self.early,
         )
         back = [int(path[-1])]
         while back[-1] != self.home_i:

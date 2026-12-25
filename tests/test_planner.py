@@ -60,10 +60,10 @@ def test_people_stay_out_of_lakes_and_spread_with_time(terrain):
 
 def test_flights_respect_battery_and_terrain(terrain, heat):
     air = Airspace(terrain, DroneSpec(battery_min=15))
-    home = (50, 5)
+    home, heat = tuple(air.cells((50, 5))), air.spread(heat)
     smart, maps = plan_mission(air, heat, home, horizon_min=80)
     mower = fly_pattern(air, lawnmower_points(air, home), home, 80)
-    square = fly_pattern(air, expanding_square_points(air, (50, 50)), home, 80)
+    square = fly_pattern(air, expanding_square_points(air, air.cells((50, 50))), home, 80)
     for sorties in (smart, mower, square):
         assert len(sorties) >= 3
         for s in sorties:
@@ -82,7 +82,8 @@ def test_flights_respect_battery_and_terrain(terrain, heat):
 
 def test_found_by_matches_miss_chance(terrain, heat):
     air = Airspace(terrain)
-    sorties, _ = plan_mission(air, heat, (50, 5), horizon_min=60)
+    heat = air.spread(heat)
+    sorties, _ = plan_mission(air, heat, air.cells((50, 5)), horizon_min=60)
     looks = merge_looks(air, sorties)
     assert looks.found_by(heat, [1e6])[0] == pytest.approx(1 - (heat * looks.miss_chance()).sum())
     curve = looks.found_by(heat, range(61))
@@ -91,14 +92,15 @@ def test_found_by_matches_miss_chance(terrain, heat):
 
 def test_two_drones_find_more(terrain, heat):
     air = Airspace(terrain)
-    one, two = (merge_looks(air, plan_mission(air, heat, (50, 5), 30, drones=n)[0]).found_by(heat, [30])[0] for n in (1, 2))
+    heat = air.spread(heat)
+    one, two = (merge_looks(air, plan_mission(air, heat, air.cells((50, 5)), 30, drones=n)[0]).found_by(heat, [30])[0] for n in (1, 2))
     assert two > one
 
 
 def test_mission_format_and_one_file_per_battery(terrain, heat, tmp_path):
     air = Airspace(terrain, DroneSpec(battery_min=15))
-    sorties, _ = plan_mission(air, heat, (50, 5), horizon_min=50)
-    m = to_mission(air, sorties, (50, 5), "likelihood")
+    sorties, _ = plan_mission(air, air.spread(heat), air.cells((50, 5)), horizon_min=50)
+    m = to_mission(air, sorties, air.cells((50, 5)), "likelihood")
     validate_mission(m)
     m = Mission.from_dict(json.loads(json.dumps(m.to_dict())))
     w = m.drones[0].waypoints
@@ -148,10 +150,27 @@ def test_launch_spots_are_on_the_road_and_cost_time(terrain, heat):
     # 25 km/h along the road, straight up and down column 5
     metres = abs(sites.cells[1][0] - sites.cells[0][0]) * 30
     assert sites.drive_s[0, 1] == pytest.approx(metres / (25 / 3.6))
-    points = expanding_square_points(air, (50, 60), 2)
+    sites, heat = sites.on(air), air.spread(heat)
+    points = expanding_square_points(air, sites.last_seen, 2)
     for mode in MODES:
         for flights in (plan_smart(air, heat, sites, 60, 2, mode), plan_pattern(air, points, sites, 60, mode)):
             assert flights and max(s.end_s for s in flights) <= 3600
             for d in (1, 2):
                 mine = [s for s in flights if s.drone == d]
                 assert all(b.start_s >= a.end_s + air.spec.swap_min * 60 - 1 for a, b in zip(mine, mine[1:]))
+
+
+def test_camera_strip_is_as_wide_as_the_drone_says(terrain):
+    from sarplanner.planner.flight import SPECS, Looks, Sortie
+
+    for spec in SPECS.values():
+        air = Airspace(terrain, spec)
+        row = int(air.cells(50))
+        looks = Looks(air)
+        looks.add(Sortie(1, 0.0, air.sortie(np.array([[row, 20.0], [row, 120.0]]), (row, 20))))
+        assert (looks.count[:, 70] > 0).sum() * air.cell == spec.swath_m
+    p = np.random.default_rng(0).random(terrain.shape)
+    air = Airspace(terrain)
+    assert air.split == 2 and air.cell == 15 and np.allclose(air.gather(air.spread(p)), p)
+    with pytest.raises(ValueError, match="does not fit"):
+        Airspace(terrain, DroneSpec(swath_m=77))
