@@ -39,13 +39,20 @@ export function showResults(b) {
   if (once) {
     const lead = ends.map(([, e]) => {
       const { times_as_many_found_end: times, range95_end: [least, most] } = e.smart_vs.expanding_square;
-      return least <= 1 && most >= 1 ? 'about the same number as' : `${times.toFixed(1)} times as many as`;
+      if (least <= 1 && most >= 1) return 'about the same number as';
+      return times.toFixed(1) === '1.0' ? `slightly ${times > 1 ? 'more' : 'fewer'} than` : `${times.toFixed(1)} times as many as`;
     });
     $('resLead').textContent = `Counted the same way, TRACE finds ${lead[0]} the square at the low end, and ${lead[1]} the square at the high end.`;
   }
+  $('resWhyT').textContent = ends.every(([, e]) => e.found_end.smart > e.found_end.expanding_square) ? 'Where the lead comes from' : 'What each part adds';
   $('resWhy').textContent = `We also tested our route planner without the trained model, using a simple map based only on distance. ${ends.map(([name, e]) => {
     const [square, planner, trace] = ['expanding_square', 'smart_rings', 'smart'].map((k) => whole(e.found_end[k]));
-    return `${name ? `At the ${name} end, ` : ''}TRACE is ${trace === square ? 'level with' : `${points(Math.abs(trace - square))} ${trace > square ? 'ahead of' : 'behind'}`} the square: ${planner - square} from the planner and ${trace - planner} from the model.`;
+    const at = name ? `At the ${name} end, ` : '';
+    if (planner < square || trace < planner) {
+      const versus = (v) => (v ? `${points(Math.abs(v))} ${v > 0 ? 'ahead of' : 'behind'}` : 'level with');
+      return `${at}${at ? 'the' : 'The'} planner alone is ${versus(planner - square)} the square, and the model ${trace < planner ? 'takes away' : 'adds'} ${Math.abs(trace - planner)}.`;
+    }
+    return `${at}TRACE is ${trace === square ? 'level with' : `${points(trace - square)} ahead of`} the square: ${planner - square} from the planner and ${trace - planner} from the model.`;
   }).join(' ')} The model's part depends on our walking rules. With people who linger on steep ground, it is ${ends.map(([name, e]) => `${points(whole(e.old_walkers.smart) - whole(e.old_walkers.smart_rings))}${name ? ` at the ${name} end` : ''}`).join(' and ')}.`;
   $('resLimits').textContent = `No real search has been tested. The model learned from the same kind of simulated walking it is tested on. In the hardest check, with people who linger on steep ground, TRACE found ${words('smart', 'old_walkers')} and the square ${words('expanding_square', 'old_walkers')}. With another change in behaviour, it was ${words('smart', 'different_behaviour')} and ${words('expanding_square', 'different_behaviour')}. The test assumes people stay put, and a camera that spots ${pct(FLIGHT.seeOpen)} of them in the open and ${pct(FLIGHT.seeTrees)} under trees on each pass. Around Bear Lake, the model keeps long-missing hikers closer in than the simulation does.`;
   $('resDrone').hidden = !once;
@@ -113,7 +120,7 @@ function drawChart(minutes, low, high) {
   box.innerHTML = `<svg role="img" aria-label="Line chart. TRACE finds the most people, then the expanding square, then the lawnmower grid. The table below holds the numbers.">
     ${levels.map((v) => `<line x1="${m.l}" x2="${w - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#2f3b3e"/><text x="${m.l - 8}" y="${y(v) + 5}" text-anchor="end">${pct(v)}</text>`).join('')}
     ${ticks.map((t) => `<text x="${x(t)}" y="${h - 20}" text-anchor="middle">${t}</text>`).join('')}
-    ${[...METHODS].reverse().map((q) => `<path d="${path(high[q.key])}${[...low[q.key]].map((v, i) => [x(minutes[i]), y(v)]).reverse().map(([u, v]) => `L${u.toFixed(1)} ${v.toFixed(1)}`).join('')}Z" fill="${q.color}" opacity=".25"/>${[low, high].map((c) => `<path d="${path(c[q.key])}" fill="none" ${q.stroke} stroke-linejoin="round"/>`).join('')}`).join('')}
+    ${[...METHODS].reverse().map((q) => `<path d="${path(high[q.key])}${[...low[q.key]].map((v, i) => [x(minutes[i]), y(v)]).reverse().map(([u, v]) => `L${u.toFixed(1)} ${v.toFixed(1)}`).join('')}Z" fill="${q.color}" opacity=".18"/>${[low, high].map((c) => `<path d="${path(c[q.key])}" fill="none" ${q.stroke} stroke-linejoin="round"/>`).join('')}`).join('')}
     ${w < 600 ? '' : METHODS.map((q) => `<text class="end" x="${w - m.r + 10}" y="${y((low[q.key].at(-1) + high[q.key].at(-1)) / 2) + 5}">${q.name}</text>`).join('')}
     <line id="cross" y1="${m.t}" y2="${h - m.b}" stroke="#fff" visibility="hidden"/></svg><div class="tip" hidden></div>`;
   const tip = box.querySelector('.tip');
