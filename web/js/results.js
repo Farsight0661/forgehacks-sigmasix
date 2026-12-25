@@ -15,6 +15,7 @@ const METHODS = [
   { key: 'expanding_square', name: 'Standard spiral', color: '#f1f4f2', stroke: 'stroke="#f1f4f2" stroke-width="3"' },
   { key: 'lawnmower', name: 'Lawnmower grid', color: '#87969a', stroke: 'stroke="#87969a" stroke-width="2.5" stroke-dasharray="7 5"' },
 ];
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const MAIN = METHODS.slice(0, 2);
 
 export function showResults(b) {
@@ -60,7 +61,6 @@ export function showResults(b) {
   let shown = 0;
   const minutes = b.minutes;
   const chart = () => drawChart(minutes, views[shown].score.curves);
-  const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const details = () => {
     const v = views[shown];
     chart();
@@ -149,7 +149,7 @@ function drawChart(minutes, curves) {
   const name = (q) => (w < 600 ? q.name.split(' ').at(-1) : q.name);
   box.innerHTML = `<svg role="img" aria-label="Line chart of people found over time. After ${end} minutes: ${ends.map(({ q, n }) => `${q.name} ${n} of 100`).join(', ')}.">
     ${levels.map((v) => `<line x1="${m.l}" x2="${w - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#2f3b3e"/><text x="${m.l - 8}" y="${y(v) + 5}" text-anchor="end">${whole(v)}</text>`).join('')}
-    ${ticks.map((t) => `<text x="${x(t)}" y="${h - 20}" text-anchor="${t ? 'middle' : 'start'}">${t ? `${t / 60} hour${t > 60 ? 's' : ''}` : 'Launch'}</text>`).join('')}
+    ${ticks.map((t) => `<text x="${x(t)}" y="${h - 20}" text-anchor="${t ? 'middle' : 'start'}">${!t ? 'Launch' : w < 600 ? `${t / 60} h` : count(t / 60, 'hour')}</text>`).join('')}
     ${[...METHODS].reverse().map((q) => `<path d="${path(curves[q.key])}" fill="none" ${q.stroke} stroke-linejoin="round"/>`).join('')}
     ${ends.map((e) => `<text class="end" x="${w - m.r + 10}" y="${e.y + 5}">${e.n} ${name(e.q)}</text>`).join('')}
     <line id="cross" y1="${m.t}" y2="${h - m.b}" stroke="#fff" visibility="hidden"/></svg><div class="tip" hidden></div>`;
