@@ -196,8 +196,9 @@ function use(answer) {
 }
 
 /** Compare's opening person, and the odds that go with this pair of plans. */
+// The lawnmower view shows the whole map, so its person has to be further off to keep the pins apart.
 function example() {
-  Object.assign(state, pickExample(state.plan, rival(), random(2026)));
+  Object.assign(state, pickExample(state.plan, rival(), random(2026), rivalKey() === 'lawn' ? 1500 : 300));
   state.typical = true;
 }
 
@@ -468,7 +469,17 @@ function aim(seconds) {
   const cy = box ? (box.y0 + box.y1) / 2 : y;
   if (state.view === 'home') scene.look({ x: x - 250, y: y - 100, distance: phone.matches ? 7600 : 5600, tilt: 1.02, heading: 0.55, seconds, shift: phone.matches ? [0, -0.2] : [0.19, 0.03] });
   if (state.view === 'plan') scene.look({ x: cx, y: cy, distance: Math.min(13500, size * (phone.matches ? 2.3 : 2.0) * Math.max(1, 1.25 / landscape())), tilt: 0.62, heading: 0.25, seconds, shift: phone.matches ? [0, 0] : [180 / scene.w, -0.03] });
-  if (state.view === 'compare') scene.look({ x: cx, y: cy, distance: Math.min(14500, size * (phone.matches ? 2.2 : 2.3)), tilt: 0.16, heading: 0, seconds, shift: [0, phone.matches ? 0.07 : -0.01] });
+  if (state.view === 'compare') {
+    // Never pull back past the edges of the map, and slide it so no empty ground shows.
+    const pane = scene.rect(scene.views[0]);
+    const half = Math.tan((scene.camera.fov * Math.PI) / 360);
+    const wide = pane.w / pane.h;
+    const reach = Math.min(terrain.width, terrain.height) * 0.48;
+    const distance = Math.min(size * (phone.matches ? 2.2 : 2.3), (reach / half) * Math.max(1, 1 / wide));
+    const within = (v, span, seen) => (seen * 2 >= span ? span / 2 : Math.max(seen, Math.min(span - seen, v)));
+    const seen = distance * half;
+    scene.look({ x: within(cx, terrain.width, seen * wide), y: within(cy, terrain.height, seen), distance, tilt: 0.16, heading: 0, seconds, shift: [0, phone.matches && size < 6000 ? 0.07 : 0] });
+  }
 }
 
 function go(name = location.hash.slice(1)) {
@@ -577,6 +588,11 @@ function drawPins() {
       return p;
     };
     const side = state.view === 'compare';
+    if (side) { // the time card, and the switch on the right
+      const small = phone.matches;
+      taken.push([box.x, box.y, box.x + (small ? 180 : 300), box.y + (small ? 104 : 168)]);
+      if (i) taken.push([box.x + box.w - (small ? 150 : 320), box.y, box.x + box.w, box.y + (small ? 104 : 72)]);
+    }
     add('seen', side ? 'pin-tag pin-below' : 'pin-tag', 'Last seen', r.lastSeen);
     const launch = Math.hypot(r.home[0] - r.lastSeen[0], r.home[1] - r.lastSeen[1]);
     if (!home && !side && launch > 60) add('home', 'pin-tag pin-home', 'Launch', r.home);
@@ -607,13 +623,17 @@ function drawPins() {
 /* ---------- landing page pictures ---------- */
 
 let homeDrawn = 0;
-function drawHome() {
+const HOURS = [1, 3, 6];
+async function drawHome() {
   if (homeDrawn === innerWidth) return;
   homeDrawn = innerWidth;
   const base = { lastSeen: terrain.last_seen, home: terrain.home, subject: 'hiker', drones: 1, battery: 25 };
+  const maps = await Promise.all(HOURS.map((hours) => savedPlan(terrain, { ...base, hours })));
+  const trained = maps.every(Boolean);
   const centre = [terrain.last_seen[0] - 100, terrain.last_seen[1] + 150];
-  $('spread').replaceChildren(...[1, 3, 9].map((hours) => {
-    const heat = predict(terrain, { ...base, hours });
+  $('spreadNote').textContent = trained ? 'From the trained model, for a hiker last seen near Bear Lake. The area holds 90% of the likelihood.' : 'Quick estimate from the simple preview model, for a hiker last seen near Bear Lake. The area holds 90% of the likelihood.';
+  $('spread').replaceChildren(...HOURS.map((hours, k) => {
+    const heat = trained ? maps[k].heat : predict(terrain, { ...base, hours });
     const d = document.createElement('div');
     const c = Object.assign(document.createElement('canvas'), { className: 'flat' });
     c.setAttribute('role', 'img');

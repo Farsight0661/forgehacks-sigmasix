@@ -425,9 +425,9 @@ export function drawPerson(heat, rnd) {
  *
  * The odds come from 4,000 random people. When TRACE is often the only one to find
  * someone, the example is one of those; otherwise it is someone both find. Either way it
- * is the person nearest that group's median times, and not one right beside the start.
+ * is the person nearest that group's median times, and at least `apart` metres from the last-seen point.
  */
-export function pickExample(plan, other, rnd) {
+export function pickExample(plan, other, rnd, apart = 300) {
   const everyone = Array.from({ length: 4000 }, () => drawPerson(plan.heat, rnd))
     .map((who) => ({ who, a: foundAt(plan.smart, who), b: foundAt(other, who) }));
   const alone = everyone.filter((q) => q.a != null && q.b == null);
@@ -439,7 +439,7 @@ export function pickExample(plan, other, rnd) {
     lead: both.length ? middle(both.map((q) => q.b - q.a)) : 0,
   };
   const [sx, sy] = plan.request.lastSeen;
-  const away = (q) => Math.hypot(q.who.x - sx, q.who.y - sy) >= 300;
+  const away = (q) => Math.hypot(q.who.x - sx, q.who.y - sy) >= apart;
   const enough = (alone.length + both.length + otherAlone.length) / 4;
   const group = [alone.length >= enough ? alone : both, both, alone, otherAlone].map((g) => g.filter(away)).find((g) => g.length);
   if (!group) return { person: drawPerson(plan.heat, rnd), odds };
