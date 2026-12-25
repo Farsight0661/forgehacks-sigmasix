@@ -262,7 +262,7 @@ body:not([data-done]) .legend .after { display: none; }
 .results .lede { margin-top: 14px; max-width: 44em; }
 .early { margin-top: 10px; font-weight: 700; color: #ffd23f; }
 #resPeople { margin-top: 28px; display: grid; gap: 24px; }
-#resPeople section { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 56px; padding-top: 16px; border-top: 1px solid var(--line); }
+#resPeople section { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 44px; padding-top: 16px; border-top: 1px solid var(--line); }
 .rowhead { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
 .rowhead h2 { color: var(--soft); }
 .rowhead p { font-size: 23px; font-weight: 800; }
@@ -270,8 +270,8 @@ body:not([data-done]) .legend .after { display: none; }
 .hundred span { font-size: 19px; margin-right: auto; }
 .hundred b { font-size: 50px; font-weight: 900; line-height: 1; }
 .hundred small { font-size: 16px; color: var(--soft); }
-.crowd { margin-top: 8px; display: grid; grid-template-columns: repeat(20, 1fr); gap: 5px 4px; }
-.crowd svg { width: 100%; height: 27px; color: #37464a; }
+.crowd { margin-top: 8px; display: grid; grid-template-columns: repeat(20, 1fr); gap: 5px 2px; }
+.crowd svg { width: 100%; height: 26px; color: #37464a; }
 .crowd .on { color: var(--c); }
 .ways { display: inline-flex; flex-wrap: wrap; margin-top: 20px; border-radius: 6px; overflow: clip; box-shadow: 0 0 0 1px var(--edge); }
 .ways button { min-height: 44px; padding: 4px 16px 0; border: 0; background: none; font-size: 15px; font-weight: 600; color: var(--soft); }
@@ -345,9 +345,9 @@ dialog .quiet { min-height: 44px; }
   .spread, .pair, .how ol, .split, .cols { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .load ol, .load dl { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .spread { gap: 20px; }
-  #resPeople section { gap: 14px 20px; }
-  .hundred p { flex-wrap: wrap; gap: 0 6px; } .hundred span { width: 100%; font-size: 16px; } .hundred b { font-size: 38px; } .hundred small { font-size: 14px; }
-  .crowd { grid-template-columns: repeat(10, 1fr); gap: 4px 2px; } .crowd svg { height: 20px; }
+  #resPeople section { gap: 14px 12px; }
+  .hundred p { flex-wrap: wrap; gap: 0 6px; } .hundred span { width: 100%; font-size: 14px; white-space: nowrap; } .hundred b { font-size: 38px; } .hundred small { font-size: 13px; }
+  .crowd { grid-template-columns: repeat(10, 1fr); gap: 3px 1px; } .crowd svg { height: 17px; }
   .rowhead h2 { font-size: 18px; } .rowhead p { font-size: 18px; }
   .ways { display: flex; flex-direction: column; }
   table { min-width: 0; width: 100%; font-size: 13px; } th, td { padding-right: 8px; } th:last-child, td:last-child { padding-right: 0; }

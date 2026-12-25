@@ -13,10 +13,10 @@ const make = (tag, text, props) => Object.assign(document.createElement(tag), { 
 const METHODS = [
   { key: 'smart', name: 'TRACE', color: '#ff5f1f', stroke: 'stroke="#ff5f1f" stroke-width="4"' },
   { key: 'expanding_square', name: 'Standard spiral', color: '#f1f4f2', stroke: 'stroke="#f1f4f2" stroke-width="3"' },
-  { key: 'lawnmower', name: 'Lawnmower grid', color: '#87969a', stroke: 'stroke="#87969a" stroke-width="2.5" stroke-dasharray="7 5"' },
+  { key: 'lawnmower', name: 'Lawnmower grid', color: '#b9c5c7', stroke: 'stroke="#b9c5c7" stroke-width="2.5" stroke-dasharray="7 5"' },
 ];
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const MAIN = METHODS.slice(0, 2);
+const MAIN = METHODS.slice(0, 2); // the closest two, for the small charts
 
 export function showResults(b) {
   const high = b.setups[0];
@@ -45,16 +45,16 @@ export function showResults(b) {
   $('resEarly').hidden = !!low;
   $('resPeople').replaceChildren(...views.map((v) => {
     const row = document.createElement('section');
-    const n = Math.abs(v.gap);
-    const says = v.sign ? `TRACE finds ${n} ${v.sign > 0 ? 'more' : 'fewer'}` : 'About the same';
+    const than = v.sign ? `${Math.abs(v.gap)} ${v.sign > 0 ? 'more' : 'fewer'} than` : 'about as many as';
+    const says = `TRACE finds ${than} the spiral`;
     const head = make('div', '', { className: 'rowhead' });
     if (v.title) head.append(make('h2', v.title));
     head.append(make('p', says));
-    row.append(head, ...MAIN.map((m) => people(m, whole(v.score.found_end[m.key]))));
+    row.append(head, ...METHODS.map((m) => people(m, whole(v.score.found_end[m.key]))));
     return row;
   }));
 
-  $('resHow').textContent = `We hid ${b.n.toLocaleString('en-US')} simulated people in ${b.cases} searches, in ${b.parks.length} parks the model had never seen. Both searches got the same drone, batteries and launch point. The standard spiral, also called an expanding square, circles outward from the last place seen.`;
+  $('resHow').textContent = `We hid ${b.n.toLocaleString('en-US')} simulated people in ${b.cases} searches, in ${b.parks.length} parks the model had never seen. Every search got the same drone, batteries and launch point. The standard spiral, also called an expanding square, circles outward from the last place seen. The lawnmower grid sweeps the whole map in straight lines.`;
   const both = (k, of) => `${range(...[low ?? high, high].map((s) => s[of][k]), ' to ')} in 100`;
   $('resLimits').textContent = `No real search has been tested. The simulated people move by the same kind of rules the model learned from. When we changed those rules so people linger on steep ground, TRACE found ${both('smart', 'old_walkers')} and the spiral ${both('expanding_square', 'old_walkers')}. The test also assumes people stay put, and a camera that spots ${pct(FLIGHT.seeOpen)} of them in the open and ${pct(FLIGHT.seeTrees)} under trees. Around Bear Lake, the model keeps long-missing hikers closer in than the simulation does.`;
   $('resDrone').hidden = !low;
