@@ -71,7 +71,7 @@ you get the same people and the same results.
 **Not saved here: the training set.** The model learned from 3.36 million simulated people,
 about 3 million rows, which is too big for GitHub. `python scripts/train_model.py` makes the
 same people again (seed 1) and retrains the model in about three minutes. We tried it: the
-people are identical and the model matches except for rounding beyond the 12th digit. Keep the
+people are identical and the heat maps match to about 12 digits. Keep the
 shipped `models/likelihood.json.gz` if you want exactly our results.
 
 **Also not saved: every flight path of every method**, for size. The commands above fly
