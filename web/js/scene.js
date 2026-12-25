@@ -129,7 +129,8 @@ export class Scene {
     this.canvas = canvas;
     this.terrain = terrain;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.sharpness = Math.min(devicePixelRatio, 2);
+    this.renderer.setPixelRatio(this.sharpness);
     this.renderer.setClearColor(0x0b0f10, 1);
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.scene = new THREE.Scene();
@@ -370,6 +371,11 @@ export class Scene {
       return;
     }
     this.flight = { from: { target: this.controls.target.clone(), position: this.camera.position.clone(), shift: this.shift ?? [0, 0] }, to, t: 0, seconds };
+  }
+
+  setSharpness(v) {
+    this.sharpness = Math.max(0.5, v);
+    this.renderer.setPixelRatio(this.sharpness);
   }
 
   resize() {

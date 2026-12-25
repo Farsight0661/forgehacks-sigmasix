@@ -399,8 +399,8 @@ function aim(seconds) {
   if (state.view === 'compare') scene.look({ x: cx, y: cy, distance: Math.min(14500, size * (phone.matches ? 2.2 : 2.3)), tilt: 0.16, heading: 0, seconds, shift: [0, phone.matches ? 0 : -0.01] });
 }
 
-function go() {
-  const want = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
+function go(name = location.hash.slice(1)) {
+  const want = VIEWS.includes(name) ? name : 'home';
   if (want === state.view) return;
   const first = !state.view;
   state.view = want;
@@ -426,7 +426,15 @@ function go() {
   if (want === 'home') drawHome();
   if (scene) scene.controls.enabled = want === 'plan' || want === 'compare';
 }
-addEventListener('hashchange', go);
+addEventListener('hashchange', () => go());
+// Switch screens on the click itself, so this works even where the page address cannot change.
+document.addEventListener('click', (e) => {
+  const name = e.target.closest?.('a[href^="#"]')?.hash.slice(1);
+  if (!VIEWS.includes(name) || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  go(name);
+  try { if (location.hash !== `#${name}`) location.hash = name; } catch { /* the screen has already changed */ }
+});
 
 /* ---------- map buttons ---------- */
 
@@ -575,11 +583,20 @@ addEventListener('resize', () => { scene?.resize(); load(); if (state.view === '
 
 let heroTime = 9;
 let then = performance.now();
+let pace = 16; // running average of milliseconds a frame
+let drawn = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - then) / 1000);
+  pace += (now - then - pace) * 0.15;
   then = now;
   advance(dt);
-  requestAnimationFrame(frame);
+  // On a slow graphics chip, draw fewer pixels and leave gaps so clicks still land at once.
+  if (scene && ++drawn > 10 && pace > 70 && scene.sharpness > 0.5) {
+    scene.setSharpness(scene.sharpness * 0.7);
+    drawn = 0;
+  }
+  if (pace > 70) setTimeout(() => requestAnimationFrame(frame), 40);
+  else requestAnimationFrame(frame);
 }
 function advance(dt) {
   if (state.playing && state.plan) {

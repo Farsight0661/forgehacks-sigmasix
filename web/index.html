@@ -25,6 +25,7 @@
   <nav aria-label="Screens">
     <a href="#plan">Plan</a><a href="#compare">Compare</a><a href="#results">Results</a>
   </nav>
+  <a class="go open" href="#plan">Open the planner</a>
 </header>
 
 <div id="stage" class="stage">
@@ -33,7 +34,7 @@
   <p id="noweb" class="noweb" hidden>This browser can't draw the 3D map. Try Chrome or Edge with hardware acceleration turned on.</p>
   <div id="busy" class="busy" role="status" hidden><svg aria-hidden="true"><use href="#quad"/></svg><span></span></div>
 </div>
-<div id="loading" class="loading" role="status">Loading the Bear Lake map</div>
+<div id="loading" class="loading" role="status">Loading the planner</div>
 
 <main>
 <!-- Landing page -->
@@ -42,7 +43,7 @@
     <div class="pitch">
       <h1>Drone search that starts where people are likeliest to be</h1>
       <p>TRACE predicts where a lost hiker has gone, then plans the drone flights that check those places first.</p>
-      <p class="acts"><a class="go" href="#plan">Plan a search</a><a class="quiet" href="#compare">Watch it race a grid sweep</a></p>
+      <p class="acts"><a class="go" href="#plan">Open the planner</a><a class="quiet" href="#compare">Watch it race a grid sweep</a></p>
     </div>
     <p class="live" id="heroNote">Live preview: 3 drones, hiker missing 3 hours, Bear Lake, Colorado</p>
   </div>
@@ -83,6 +84,14 @@
       <div><h2>Next: inspecting power lines and roads</h2>
         <p>The terrain clearance and battery planning would carry over. The likelihood map would become a corridor to follow, like Bear Lake Road shown here. This is not built yet.</p></div>
       <canvas id="corridor" class="flat" role="img" aria-label="Contour map with Bear Lake Road highlighted as an inspection route"></canvas>
+    </div>
+  </div>
+
+  <div class="band end">
+    <div class="wrap">
+      <h2>Try it on the Bear Lake map</h2>
+      <p class="lede">Click where someone was last seen, set how long they have been missing, and watch the drones go. It runs right here in your browser.</p>
+      <p class="acts"><a class="go" href="#plan">Open the planner</a><a class="quiet" href="#results">See the test results</a></p>
     </div>
   </div>
 
@@ -176,6 +185,17 @@
 
 <dialog id="files" aria-labelledby="filesT"><form method="dialog"><h2 id="filesT">Save mission files</h2><p>One file for each battery. Open it in QGroundControl with Plan, then Open.</p><p class="acts"><button type="button" class="go" id="saveAll"></button><button class="quiet" value="close">Close</button></p><p class="hint" id="fileNote" role="status"></p><ul id="fileList"></ul></form></dialog>
 
+<script>
+// If the app cannot start, say so. A landing page whose buttons do nothing is worse.
+{
+  const failed = () => {
+    const p = document.getElementById('loading');
+    if (p) p.textContent = 'The planner could not load. Reload the page to try again.';
+  };
+  addEventListener('error', failed, true);
+  addEventListener('unhandledrejection', failed);
+}
+</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
