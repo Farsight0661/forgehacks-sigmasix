@@ -150,6 +150,7 @@ async function plan(e) {
     say(r.drones > 1 ? `Planning ${r.drones} flights` : 'Planning the flight');
     const [answer] = await Promise.all([requestPlan(terrain, r), wait(700)]);
     use(answer);
+    state.borrowed = false;
     showDone();
     play(!still.matches);
     if (phone.matches) scrollTo({ top: 0, behavior: 'smooth' });
@@ -223,11 +224,15 @@ function showOnly(i) {
   [...$('fleetList').children].forEach((li, k) => li.firstChild.setAttribute('aria-pressed', state.only === k));
 }
 
-$('change').onclick = () => {
+function clearPlan() {
+  state.borrowed = false;
   document.body.removeAttribute('data-done');
   state.plan = null;
   $('done').hidden = true;
   form.hidden = false;
+}
+$('change').onclick = () => {
+  clearPlan();
   play(false);
   load();
   $('lat').focus({ preventScroll: true });
@@ -414,8 +419,9 @@ function go(name = location.hash.slice(1)) {
   scrollTo(0, 0);
   if (want === 'compare' && !state.plan) {
     use(planLocally(terrain, read()));
-    showDone();
+    state.borrowed = true; // made for this screen only, so the planner still opens on its form
   }
+  if (want === 'plan' && state.borrowed) clearPlan();
   if (want === 'plan') preview();
   if (want === 'compare') state.time = still.matches ? compareEnd() + 1 : 0;
   $('speed').value = want === 'compare' ? '5' : '1';
