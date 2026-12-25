@@ -627,7 +627,7 @@ function drawPins() {
 /* ---------- landing page pictures ---------- */
 
 let homeDrawn = 0;
-const MISSING = [['hiker', 'Hiker'], ['child', 'Child'], ['elderly', 'Elderly person']];
+const MISSING = [['hiker', 'Hiker'], ['elderly', 'Elderly person']];
 async function drawHome() {
   if (homeDrawn === innerWidth) return;
   homeDrawn = innerWidth;
@@ -645,7 +645,7 @@ async function drawHome() {
     const p = document.createElement('p');
     p.append(Object.assign(document.createElement('b'), { textContent: name }));
     d.append(c, p);
-    requestAnimationFrame(() => drawFlat(c, terrain, { centre, span: 6400, heat, points: [{ at: terrain.last_seen }] }));
+    requestAnimationFrame(() => drawFlat(c, terrain, { centre, span: 5400, heat, points: [{ at: terrain.last_seen }] }));
     return d;
   }));
   const p = state.hero;

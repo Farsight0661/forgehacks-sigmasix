@@ -101,7 +101,8 @@ body:not([data-view=home]) .open, [data-view=home] nav a[href="#plan"] { display
 .paper .small { color: #435053; }
 .flat { width: 100%; display: block; border-radius: 6px; }
 .spread, .pair { margin-top: 40px; display: grid; gap: 24px; grid-template-columns: repeat(3, 1fr); }
-.spread .flat { aspect-ratio: 1; }
+.spread { grid-template-columns: repeat(2, 1fr); }
+.spread .flat { aspect-ratio: 1.5; }
 .pair .flat { aspect-ratio: 1; }
 .spread p, .pair p { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 12px; font-weight: 600; }
 .spread b { font-size: 26px; font-weight: 800; }
@@ -331,7 +332,6 @@ dialog .quiet { min-height: 44px; }
   .spread, .pair, .how ol, .split, .cols { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .load ol, .load dl { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .spread { gap: 20px; }
-  .spread .flat { aspect-ratio: 1.5; }
   .nums { grid-template-columns: 1fr 1fr; }
   [data-view=plan] .stage { bottom: auto; height: 46svh; }
   [data-view=compare] .stage { bottom: 84px; }
