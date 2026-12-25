@@ -115,8 +115,8 @@
           <label><input type="radio" name="drones" value="1"><span>1</span></label><label><input type="radio" name="drones" value="2" checked><span>2</span></label><label><input type="radio" name="drones" value="3"><span>3</span></label><label><input type="radio" name="drones" value="4"><span>4</span></label></div></fieldset>
         <label class="num" for="battery">Battery, minutes<input id="battery" type="number" min="10" max="60" step="1" value="25"></label>
       </div>
-      <p class="problem" id="problem" role="alert" hidden></p>
       <button class="go" id="planBtn" type="submit">Plan drone flights</button>
+      <p class="problem" id="problem" role="alert" hidden></p>
     </form>
 
     <div id="done" hidden>
@@ -135,7 +135,7 @@
     <button type="button" data-layer="heat" aria-pressed="true">Likelihood</button><button type="button" data-layer="paths" aria-pressed="true">Flights</button><button type="button" data-layer="trails" aria-pressed="true">Trails</button><button type="button" data-layer="contours" aria-pressed="true">Contours</button><button type="button" id="tilt">Top view</button>
   </div>
   <div class="legend" aria-label="Map key">
-    <span class="ramp"><i></i>Likelihood, low to high</span><span><i class="k-line"></i>Elevation, 40 m</span><span><i class="k-trail"></i>Trail or road</span><span class="after"><i class="k-seen"></i>Searched</span><span class="after"><i class="k-path"></i>Flown, this battery</span><span class="after"><i class="k-ahead"></i>Next 10 min</span>
+    <span class="ramp"><i></i>Likelihood, low to high</span><span><i class="k-line"></i>Elevation, 40 m</span><span><i class="k-trail"></i>Trail</span><span><i class="k-road"></i>Road</span><span class="after"><i class="k-seen"></i>Searched</span><span class="after"><i class="k-path"></i>Flown, this battery</span><span class="after"><i class="k-ahead"></i>Next 10 min</span>
   </div>
 </section>
 

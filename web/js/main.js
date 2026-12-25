@@ -504,7 +504,8 @@ function drawPins() {
       const hit = f != null && state.time >= f;
       add('person', `pin-tag pin-person${hit ? ' found' : ''}`, hit ? 'Found' : 'Lost person', [state.person.x, state.person.y]);
     }
-    if (v.plan && (home || state.view === 'plan')) {
+    // On a phone these would cover the launch point, and the list below says the same.
+    if (v.plan && !phone.matches && (home || state.view === 'plan')) {
       v.plan.routes.forEach((route, k) => {
         const at = droneAt(route, v.time, r.battery);
         if (at.state === 'flying' && (v.only == null || v.only === k)) add(`drone${k}`, 'pin-drone', home ? `Drone ${k + 1}` : `Drone ${k + 1}, ${Math.round(at.battery * 100)}%`, [at.x, at.y], 100);

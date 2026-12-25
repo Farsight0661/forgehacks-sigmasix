@@ -139,7 +139,7 @@ export class Scene {
     this.scene.add(sun);
     this.camera = new THREE.PerspectiveCamera(34, 1, 60, 40000);
     this.controls = new OrbitControls(this.camera, canvas);
-    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.1, maxPolarAngle: 1.36, minDistance: 1100, maxDistance: 15000, zoomToCursor: true });
+    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.1, maxPolarAngle: 1.36, minDistance: 1100, maxDistance: 15000, zoomToCursor: true, keyPanSpeed: 60 });
     this.controls.listenToKeyEvents(canvas);
     canvas.addEventListener('keydown', (e) => {
       const by = { '+': 0.85, '=': 0.85, '-': 1.18 }[e.key];
