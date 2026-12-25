@@ -19,7 +19,7 @@ const terrainFragment = `
   precision highp float;
   varying vec2 vUv; varying float vH; varying vec3 vN; varying vec3 vP;
   uniform sampler2D heatA, heatB, seen, marks;
-  uniform float mixAB, time, heatOn, contourOn, trailOn, sweep, fade;
+  uniform float mixAB, time, heatOn, contourOn, trailOn, sweep, fade, sharp;
   uniform vec2 centre; uniform vec4 box;
   uniform vec3 eye;
   const vec3 NEON = vec3(1., .373, .122);
@@ -27,8 +27,9 @@ const terrainFragment = `
     vec3 a = vec3(.055,.27,.31), b = vec3(.07,.60,.62), c = vec3(.50,.93,.86), d = vec3(.95,1.,.98);
     return h < .4 ? mix(a,b,h/.4) : h < .75 ? mix(b,c,(h-.4)/.35) : mix(c,d,(h-.75)/.25);
   }
-  float line(float v, float w){ float f = fwidth(v); float d = abs(fract(v - .5) - .5) / max(f, 1e-5);
-    return (1. - smoothstep(w - .5, w + .5, d)) * (1. - smoothstep(.22, .6, f)); }
+  // Widths are in page pixels, so lines look the same at any sharpness.
+  float line(float v, float w){ float f = fwidth(v) * sharp, soft = .5 / sharp; float d = abs(fract(v - .5) - .5) / max(f, 1e-5);
+    return (1. - smoothstep(w - soft, w + soft, d)) * (1. - smoothstep(.22, .6, f)); }
   void main(){
     vec3 n = normalize(vN);
     float light = clamp(dot(n, normalize(vec3(-.55,.62,-.5))), 0., 1.);
@@ -61,7 +62,7 @@ const terrainFragment = `
 
     vec2 e = min(vP.xz - box.xy, box.zw - vP.xz);
     float inside = min(e.x, e.y);
-    float fw = fwidth(inside);
+    float fw = fwidth(inside) * sharp;
     float edge = 1. - smoothstep(fw * .3, fw * 1.2, abs(inside));
     col = mix(col, vec3(.93), edge * .6 * step(1., box.z));
 
@@ -177,7 +178,7 @@ export class Scene {
     this.uniforms = {
       heatA: { value: blank }, heatB: { value: blank }, seen: { value: this.never }, marks: { value: this.drawMarks() },
       mixAB: { value: 1 }, time: { value: 0 }, heatOn: { value: 1 }, contourOn: { value: 1 }, trailOn: { value: 1 },
-      sweep: { value: 20000 }, fade: { value: 1 }, centre: { value: new THREE.Vector2() },
+      sweep: { value: 20000 }, fade: { value: 1 }, sharp: { value: 1 }, centre: { value: new THREE.Vector2() },
       box: { value: new THREE.Vector4() }, eye: { value: new THREE.Vector3() },
     };
     const mat = new THREE.ShaderMaterial({ vertexShader: terrainVertex, fragmentShader: terrainFragment, uniforms: this.uniforms });
@@ -374,7 +375,7 @@ export class Scene {
   }
 
   setSharpness(v) {
-    this.sharpness = Math.max(0.5, v);
+    this.sharpness = v;
     this.renderer.setPixelRatio(this.sharpness);
   }
 
@@ -461,6 +462,7 @@ export class Scene {
     u.heatOn.value = L.heat ? 1 : 0;
     u.contourOn.value = L.contours ? 1 : 0;
     u.trailOn.value = L.trails ? 1 : 0;
+    u.sharp.value = this.sharpness;
     u.eye.value.copy(this.camera.position);
     u.fade.value = this.camera.position.distanceTo(this.controls.target);
     gl.setScissorTest(true);

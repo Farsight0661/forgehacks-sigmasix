@@ -2,6 +2,7 @@ import { Scene } from './scene.js';
 import { drawFlat } from './flat.js';
 import { showResults } from './results.js';
 import { missionFiles, save, zip } from './mission.js';
+import { Pace } from './pace.js';
 import { fromLonLat, noteServer, requestPlan, setServer, toLonLat } from './backend.js';
 import { SUBJECTS, areaForShare, drawPerson, droneAt, typicalPerson, foundAt, planLocally, predict, prepareTerrain, random, shareAt } from './model.js';
 
@@ -589,28 +590,31 @@ addEventListener('resize', () => { scene?.resize(); load(); if (state.view === '
 
 let heroTime = 9;
 let then = performance.now();
-let pace = 16; // running average of milliseconds a frame
-let drawn = 0;
+let rested = 0;
+let drew = false;
+const pace = new Pace(scene?.sharpness ?? 1);
+document.addEventListener('visibilitychange', () => { pace.reset(); then = performance.now(); });
 function frame(now) {
   const dt = Math.min(0.1, (now - then) / 1000);
-  pace += (now - then - pace) * 0.15;
+  // Changing sharpness clears the picture, so it has to come before drawing.
+  if (scene && drew) {
+    const sharpness = pace.frame(now - then - rested);
+    if (sharpness !== scene.sharpness) scene.setSharpness(sharpness);
+  } else pace.reset();
   then = now;
-  advance(dt);
-  // On a slow graphics chip, draw fewer pixels and leave gaps so clicks still land at once.
-  if (scene && ++drawn > 10 && pace > 70 && scene.sharpness > 0.5) {
-    scene.setSharpness(scene.sharpness * 0.7);
-    drawn = 0;
-  }
-  if (pace > 70) setTimeout(() => requestAnimationFrame(frame), 40);
+  drew = advance(dt);
+  rested = pace.rest;
+  if (rested) setTimeout(() => requestAnimationFrame(frame), rested);
   else requestAnimationFrame(frame);
 }
+/** Move everything on by dt seconds. True when the 3D map was drawn. */
 function advance(dt) {
   if (state.playing && state.plan) {
     state.time = Math.min(finish(), state.time + dt * Number($('speed').value));
     if (state.time >= finish()) play(false);
   }
   readouts();
-  if (!scene || state.view === 'results' || (state.view === 'home' && scrollY > innerHeight)) return;
+  if (!scene || state.view === 'results' || (state.view === 'home' && scrollY > innerHeight)) return false;
   if (state.view === 'home') {
     if (!still.matches) heroTime = heroTime > 75 ? 4 : heroTime + dt * 0.55;
     scene.views[0].time = heroTime;
@@ -624,6 +628,7 @@ function advance(dt) {
   scene.step(dt);
   scene.render(state.plan?.request.battery ?? 25);
   drawPins();
+  return true;
 }
 requestAnimationFrame(frame);
 

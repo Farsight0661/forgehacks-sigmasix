@@ -23,6 +23,7 @@ because browsers block pages opened that way from loading the map data.
 | `js/scene.js` | Draws the 3D terrain, contours, likelihood, flights and drones |
 | `js/model.js` | Rough stand-in planner, used when the Python server is not running |
 | `js/backend.js` | Sends requests to the Python server and reads its answers |
+| `js/pace.js` | Lowers the map's sharpness on slow graphics, and raises it again |
 | `js/mission.js` | Makes the QGroundControl `.plan` files |
 | `js/results.js` | Results page, from `data/benchmark.json` |
 | `data/terrain.json` | Bear Lake elevation, trails and lakes. Remake with `python web/tools/export_terrain.py` |
