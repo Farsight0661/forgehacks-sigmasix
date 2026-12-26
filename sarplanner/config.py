@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,6 +21,7 @@ class Area:
     description: str = ""
     last_known_point: tuple[float, float] | None = None  # lon, lat
     home: tuple[float, float] | None = None  # lon, lat
+    role: str = ""  # train, validation or test (see config/areas.yaml)
 
     @property
     def raw_dir(self) -> Path:
@@ -59,7 +61,22 @@ def load_area(name: str, areas_file: Path = AREAS_FILE) -> Area:
         description=a.get("description", ""),
         last_known_point=tuple(a["last_known_point"]) if a.get("last_known_point") else None,
         home=tuple(a["home"]) if a.get("home") else None,
+        role=a.get("role", ""),
     )
+
+
+def area_names(role: str | None = None, areas_file: Path = AREAS_FILE) -> list[str]:
+    """Names of all areas, or only those with one role (train, validation, test)."""
+    areas = (yaml.safe_load(Path(areas_file).read_text()) or {}).get("areas", {})
+    return [n for n, a in areas.items() if role is None or a.get("role") == role]
+
+
+def widen_bbox(bbox, margin_m: float) -> tuple[float, float, float, float]:
+    """The same box with ``margin_m`` metres added on every side."""
+    w, s, e, n = bbox
+    dy = margin_m / 111_200
+    dx = margin_m / (111_320 * math.cos(math.radians((s + n) / 2)))
+    return w - dx, s - dy, e + dx, n + dy
 
 
 def area_from_args(args) -> Area:

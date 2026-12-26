@@ -1,0 +1,69 @@
+{
+  "hiker": {
+    "people": 48000,
+    "distance_km": {
+      "25": 1.11,
+      "50": 2.87,
+      "75": 6.56,
+      "95": "left the 16 km map"
+    },
+    "uphill": 0.32,
+    "downhill": 0.52,
+    "same_level": 0.16,
+    "on_linear_feature": 0.55,
+    "published": {
+      "distance_km": {
+        "25": 1.1,
+        "50": 3.1,
+        "75": 5.8,
+        "95": 18.3
+      },
+      "uphill": 0.32,
+      "downhill": 0.52,
+      "same_level": 0.16,
+      "on_linear_feature": 0.42
+    }
+  },
+  "child": {
+    "people": 48000,
+    "distance_km": {
+      "25": 0.38,
+      "50": 0.96,
+      "75": 2.27,
+      "95": 6.95
+    },
+    "uphill": 0.29,
+    "downhill": 0.46,
+    "same_level": 0.25,
+    "on_linear_feature": 0.51,
+    "published": {
+      "distance_km": {
+        "25": 0.4,
+        "50": 0.9,
+        "75": 2.3,
+        "95": 8.0
+      }
+    }
+  },
+  "elderly": {
+    "people": 48000,
+    "distance_km": {
+      "25": 0.31,
+      "50": 0.96,
+      "75": 2.64,
+      "95": 8.68
+    },
+    "uphill": 0.35,
+    "downhill": 0.4,
+    "same_level": 0.25,
+    "on_linear_feature": 0.41,
+    "published": {
+      "distance_km": {
+        "25": 0.3,
+        "50": 1.0,
+        "75": 2.4,
+        "95": 9.3
+      }
+    }
+  }
+}

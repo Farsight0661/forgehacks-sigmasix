@@ -8,4 +8,7 @@ requests>=2.31     # downloads from the internet
 certifi            # up-to-date list of trusted HTTPS certificates
 pyyaml>=6.0        # reads config/areas.yaml
 matplotlib>=3.8    # preview pictures
+lightgbm>=4.3     # the likelihood model (gradient-boosted trees)
+numba>=0.60       # makes the simulation and planner fast
+pyarrow>=15       # reads Overture map data
 pytest>=8.0        # runs the tests in tests/

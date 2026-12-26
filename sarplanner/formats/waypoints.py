@@ -35,6 +35,11 @@ class Waypoint:
     alt_agl_m: float
     # Optional: how long to hover here (seconds). 0 means fly straight through.
     hold_s: float = 0.0
+    # Optional: arrival time in seconds after launch, battery swaps included.
+    t_s: float | None = None
+    # Optional: which battery this belongs to (1, 2, ...). A drone that needs
+    # several batteries lands at home between them.
+    sortie: int = 1
 
 
 @dataclass
