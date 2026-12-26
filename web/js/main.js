@@ -393,7 +393,7 @@ function load() {
     scene.setPlan(0, state.hero.smart);
     scene.setBox(null);
     scene.views[0].droneSize = 46;
-    Object.assign(scene.views[0], { next: 0.01, sparse: true, tail: 7 });
+    Object.assign(scene.views[0], { next: 0.01, sparse: true, tail: 4 });
   }
   if (v === 'plan') {
     clearSecond();
@@ -698,7 +698,7 @@ go();
 
 addEventListener('resize', () => { scene?.resize(); load(); if (state.view === 'home') drawHome(); });
 
-let heroTime = saved ? 40 : 9;
+let heroTime = saved ? (still.matches ? 33 : 26) : 9; // moments when the flight line reads clearly
 let heroShown = 1;
 let then = performance.now();
 let rested = 0;

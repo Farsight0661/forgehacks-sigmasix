@@ -1,17 +1,17 @@
 // Keeps the 3D map responsive on slow graphics: fewer pixels when drawing stays slow,
 // full sharpness again once it is fast. Times are in milliseconds.
 
-const SLOW = 40;
+const SLOW = 60; // slow enough to draw below the screen's own sharpness
 const FAST = 19;
 const CHOPPY = 22; // slow enough to give up sharpness the screen doesn't strictly need
 const CRAWL = 60;
-const LOWEST = 0.7;
 
 export class Pace {
   /** plain is one dot for each dot of the screen. Start and full can be sharper, for smoother lines. */
   constructor({ start, plain, full }) {
     this.full = full;
     this.plain = plain;
+    this.lowest = plain > 1 ? 1 : 0.7;
     this.sharpness = start;
     this.patience = 4000; // fast time needed before trying a sharper picture
     this.reset();
@@ -38,12 +38,12 @@ export class Pace {
     const extra = this.sharpness > this.plain;
     this.slowFor = this.cost > (extra ? CHOPPY : SLOW) ? this.slowFor + took : 0;
     this.fastFor = this.cost < FAST ? this.fastFor + took : 0;
-    if (this.slowFor > (extra ? 600 : 2000) && this.sharpness > LOWEST) {
+    if (this.slowFor > (extra ? 600 : 2000) && this.sharpness > this.lowest) {
       // Slow again soon after sharpening: wait longer before the next try.
       if (this.raised) this.patience = Math.min(120000, this.patience * 3);
       const again = this.raised;
       this.raised = false;
-      this.sharpness = Math.max(extra ? this.plain : LOWEST, this.sharpness * 0.7);
+      this.sharpness = Math.max(extra ? this.plain : this.lowest, this.sharpness * 0.7);
       // Extra sharpness failed twice, so settle here: switching back and forth would show.
       if (extra && again) this.full = this.sharpness;
       this.slowFor = 0;
