@@ -58,7 +58,21 @@ More detail on the one-drone result:
 * If people stay put instead of walking on, TRACE finds 16 to 29% and the square 14 to 17%.
 * About 15% of the people had already left the search area, so nobody could find them.
 
-**After 12 hours:** that run is still going. It will be added here beside the 3-hour result.
+**After 12 hours** the drones find more people, but TRACE's lead shrinks. The slower
+methods catch up when they have longer to search:
+
+| Drones, 12 hours | **TRACE** | Expanding square | Lawnmower | TRACE against the square (95% ranges) |
+|---|---|---|---|---|
+| 1 | **21 to 44%** | 19 to 28% | 5 to 9% | 1.10 (1.07 to 1.12) to 1.57 (1.53 to 1.62) times |
+| 4 | **27 to 61%** | 25 to 49% | 23 to 37% | 1.07 (1.05 to 1.08) to 1.26 (1.24 to 1.28) times |
+
+* It assumes the crew and the weather last 12 hours, with up to 31 charged batteries for
+  each drone.
+* With people who follow our first walking rules there is no lead at the low end: 0.97
+  times with one drone (0.95 to 1.00) and 0.99 with four (0.98 to 1.01). At the high end
+  it is 1.37 and 1.18 times.
+* TRACE's map moves on as time passes. That made almost no difference:
+  [docs/TIME.md](docs/TIME.md).
 
 **On a bad day and a good day** (one drone, 3 hours; the settings are in
 [docs/DRONE.md](docs/DRONE.md)):
@@ -143,7 +157,8 @@ or fly, run `python scripts/plan_search.py`; results land in
 | `tests/` | Automatic checks (`python -m pytest`) | everyone |
 | `docs/API.md` | What the web page sends and gets back | everyone |
 | `docs/FILE_FORMATS.md` | **The contract between parts**: grid file and waypoint list | everyone |
-| `data/` | Downloads and outputs (not saved to git) | |
+| `data/simulations/` | Every simulated search and person behind the results, and the park maps | |
+| `data/raw/`, `data/processed/` | Downloads and outputs (not saved to git) | |
 
 ## Scripts
 
@@ -158,7 +173,7 @@ Add `--help` to any of them for options.
 | `python scripts/check_hikers.py` | Compares simulated people with published statistics |
 | `python scripts/train_model.py` | Trains the model (about 4 minutes) |
 | `python scripts/evaluate_model.py` | Scores the model on unseen parks (about 10 minutes) |
-| `python scripts/run_benchmark.py` | The 360 simulated searches with 1 to 4 drones (about 20 minutes) |
+| `python scripts/run_benchmark.py` | The 360 simulated searches with 1 to 4 drones (about an hour; about three for every run in `data/simulations/`) |
 | `python scripts/prepare_area.py --area demo` | Runs all the steps below in order |
 | `python scripts/download_elevation.py --area demo` | USGS elevation → `data/raw/demo/elevation.tif` |
 | `python scripts/download_osm.py --area demo` | OpenStreetMap → `data/raw/demo/osm.json` |
@@ -174,4 +189,5 @@ You can also skip the config and pass a box directly:
 
 * Elevation: USGS 3D Elevation Program (public domain).
 * Map features: © OpenStreetMap contributors, ODbL, via Overture Maps.
+* Tree cover: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0.
 * Lost-person statistics: sources listed in `sarplanner/hikers/subjects.py`.

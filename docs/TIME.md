@@ -37,8 +37,13 @@ Only about 1 in 6 simulated people were still moving once the search began. We k
 because it matches how people behave, not because it scores better
 (`results/time_training_parks_12h.json`, `results/time_lassen_12h.json`).
 
+The final test, in three other parks, says much the same, with one exception. With four
+drones over 12 hours, moving the map on found 0.8 to 1.0 more people in every 100 (1.02 to
+1.03 times as many). For people who stay put it found 0.3 to 1.5 fewer in every 100. Both
+are small, so we don't claim it as a gain.
+
 **Searching for 12 hours.** We also run a 12-hour search, beside the 3-hour one. FEMA's
 glossary puts a normal operational period at
 [12 to 24 hours](https://training.fema.gov/emiweb/is/icsresource/assets/Glossary%20of%20Related%20Terms.pdf).
 The length was fixed before any corrected result was seen. It assumes the crew, the
-weather and a supply of charged batteries all last: about 29 batteries for each drone.
+weather and a supply of charged batteries all last: up to 31 batteries for each drone.
