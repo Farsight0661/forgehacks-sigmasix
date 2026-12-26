@@ -105,10 +105,12 @@ export function showResults(b, long) {
   details();
   new ResizeObserver(chart).observe($('chart'));
 
+  // What moving the map costs when nobody walks on, at each end.
+  const lost = parked ? [parked, parked.trees_one_chance].map(({ found_end: f }) => 1 - f.smart / f.smart_fixed_map) : [];
   $('resWhy').textContent = `We also flew our route planner without the trained model, using a simple map based only on distance. ${views.map(({ title, score: { found_end: f } }) => {
     const [spiral, planner, trace] = ['expanding_square', 'smart_rings', 'smart'].map((k) => whole(f[k]));
     return `${title ? `${title}, the` : 'The'} spiral finds ${spiral} in 100, the planner alone ${planner}, and the planner with the model ${trace}.`;
-  }).join(' ')} The model's part depends on our walking rules. With people who linger on steep ground, the planner alone finds ${both('smart_rings', 'old_walkers')} and the planner with the model ${both('smart', 'old_walkers')}${both('smart', 'old_walkers') === both('smart_rings', 'old_walkers') ? ', so there the model adds nothing' : ''}.${b.stay_put ? ` TRACE also moves its map on as time passes. ${views.every(({ score: { found_end: f } }) => f.smart - f.smart_fixed_map < 0.005) ? 'That matches how our simulated people move, but it did not find more of them.' : ''} Without it, TRACE finds ${both('smart_fixed_map', 'found_end')}.` : ''}`;
+  }).join(' ')} The model's part depends on our walking rules. With people who linger on steep ground, the planner alone finds ${both('smart_rings', 'old_walkers')} and the planner with the model ${both('smart', 'old_walkers')}${both('smart', 'old_walkers') === both('smart_rings', 'old_walkers') ? ', so there the model adds nothing' : ''}.${b.stay_put ? ` TRACE also moves its map on as time passes. ${views.every(({ score: { found_end: f } }) => f.smart - f.smart_fixed_map < 0.005) ? 'That matches how our simulated people move, but it did not find more of them.' : ''} Without it, TRACE finds ${both('smart_fixed_map', 'found_end')}.${lost.every((v) => v > 0) ? ` With people who stay put, moving the map finds ${range(...lost.sort((x, y) => x - y), ' to ')}% fewer.` : ''}` : ''}`;
 
   const cell = (get, k) => `${range(...[low ?? high, high].map((s) => get(s)[k]))}%`;
   $('resTableNote').hidden = !low;
