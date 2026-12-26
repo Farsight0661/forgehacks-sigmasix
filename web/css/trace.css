@@ -297,6 +297,7 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap
 .grp p span { padding-top: 4px; white-space: nowrap; }
 .longer { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--line); }
 .longer h2 { margin-bottom: 8px; }
+.longer .small { max-width: 60em; }
 .cols { margin-top: 48px; display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
 .cols p, .cols li { margin-top: 10px; color: var(--soft); max-width: 36em; }
 .cols ul { padding-left: 1.1em; list-style: disc; }

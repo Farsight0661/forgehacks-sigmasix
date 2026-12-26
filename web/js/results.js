@@ -67,7 +67,11 @@ export function showResults(b, long) {
     const rows = [[`${hours} hours, one drone`, ...found(high)], [`${long.horizon_min / 60} hours, one drone`, ...found(solo)]];
     if (team) rows.push([`${long.horizon_min / 60} hours, four drones`, ...found(team)]);
     const swaps = long.checks.most_batteries_per_drone;
-    $('resLongNote').textContent = `The low number is if a second look through trees never helps. The high number is if every look is a new chance.${swaps ? ` Twelve hours takes up to ${swaps} batteries for each drone.` : ''}`;
+    const lead = (s) => [s.trees_one_chance, s].map((v) => v.smart_vs.expanding_square.times_as_many_found_end.toFixed(2)).join(' to ');
+    const old = (s) => ['smart', 'expanding_square'].map((k) => whole(s.trees_one_chance.old_walkers[k]));
+    const worst = [[solo, 'one drone'], [team, 'four drones']].filter(([s]) => s).map(([s, fleet]) => `TRACE ${old(s)[0]} and the spiral ${old(s)[1]} with ${fleet}`).join(', and ');
+    $('resLongLead').textContent = `TRACE's lead shrinks with time. With one drone it finds ${lead(high)} times as many people as the spiral after ${hours} hours, and ${lead(solo)} times as many after ${long.horizon_min / 60}.${team ? ` With four drones it is ${lead(team)} times after ${long.horizon_min / 60}.` : ''} With our first walking rules and second looks that never help, there is no lead: out of 100 people, ${worst}.`;
+    $('resLongNote').textContent = `The low number is if a second look through trees never helps. The high number is if every look is a new chance.${swaps ? ` Twelve hours takes up to ${swaps} charged batteries for each drone, and assumes the crew and weather last.` : ''}`;
     $('resLongTitle').textContent = `If the search goes on for ${long.horizon_min / 60} hours`;
     table($('resLongTable'), ['People found', ...METHODS.map((m) => m.name)], rows);
   }
@@ -110,7 +114,7 @@ export function showResults(b, long) {
   $('resWhy').textContent = `We also flew our route planner without the trained model, using a simple map based only on distance. ${views.map(({ title, score: { found_end: f } }) => {
     const [spiral, planner, trace] = ['expanding_square', 'smart_rings', 'smart'].map((k) => whole(f[k]));
     return `${title ? `${title}, the` : 'The'} spiral finds ${spiral} in 100, the planner alone ${planner}, and the planner with the model ${trace}.`;
-  }).join(' ')} The model's part depends on our walking rules. With people who linger on steep ground, the planner alone finds ${both('smart_rings', 'old_walkers')} and the planner with the model ${both('smart', 'old_walkers')}${both('smart', 'old_walkers') === both('smart_rings', 'old_walkers') ? ', so there the model adds nothing' : ''}.${b.stay_put ? ` TRACE also moves its map on as time passes. ${views.every(({ score: { found_end: f } }) => f.smart - f.smart_fixed_map < 0.005) ? 'That matches how our simulated people move, but it did not find more of them.' : ''} Without it, TRACE finds ${both('smart_fixed_map', 'found_end')}.${lost.every((v) => v > 0 && v < 0.01) ? ' With people who stay put, moving the map finds slightly fewer, less than 1 in 100.' : ''}` : ''}`;
+  }).join(' ')} The model's part depends on our walking rules. With people who linger on steep ground, the planner alone finds ${both('smart_rings', 'old_walkers')} and the planner with the model ${both('smart', 'old_walkers')}${both('smart', 'old_walkers') === both('smart_rings', 'old_walkers') ? ', so there the model adds nothing' : ''}.${b.stay_put ? ` TRACE also moves its map on as time passes. ${views.every(({ score: { found_end: f } }) => f.smart - f.smart_fixed_map < 0.005) ? 'That matches how our simulated people move, but it did not find more of them.' : ''} Without it, TRACE finds ${both('smart_fixed_map', 'found_end')}.${lost.every((v) => v > 0 && v < 0.01) ? ' With people who stay put, moving the map finds slightly fewer, less than 1 in 100.' : ''}${long ? ' Over 12 hours with four drones, moving the map finds about 1 more in 100, but slightly fewer if people stay put, so we do not count it as a gain.' : ''}` : ''}`;
 
   const cell = (get, k) => `${range(...[low ?? high, high].map((s) => get(s)[k]))}%`;
   $('resTableNote').hidden = !low;
