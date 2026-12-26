@@ -3,23 +3,52 @@
 
 import * as THREE from '../vendor/three.module.min.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { glow, coverTimes, droneAt, FLIGHT } from './model.js';
+import { glow, droneAt, FLIGHT } from './model.js';
 
 THREE.ColorManagement.enabled = false; // colours below are plain screen colours
 
 const LIFT = 1.25; // heights are drawn 1.25 times taller so valleys read
-const NEVER = 9999;
+const FINER = 3; // smoothed pictures have this many cells for each cell of data, each way
+
+/** Smooth curves through a grid (a cubic B-spline), on a finer grid. For drawing only. */
+function smooth(data, rows, cols) {
+  const steps = Array.from({ length: FINER }, (_, i) => {
+    const q = (i + 0.5) / FINER - 0.5;
+    const f = q - Math.floor(q);
+    const g = 1 - f;
+    return { from: Math.floor(q) - 1, w: [g ** 3, 4 - 6 * f * f + 3 * f ** 3, 4 - 6 * g * g + 3 * g ** 3, f ** 3].map((v) => v / 6) };
+  });
+  const pass = (src, n, across, stride, jump) => { // n cells in a line, across lines
+    const out = new Float32Array(src.length * FINER);
+    const [s2, j2] = stride === 1 ? [1, jump * FINER] : [stride, jump];
+    for (let a = 0; a < across; a++) {
+      const row = a * jump;
+      for (let i = 0; i < n; i++) {
+        for (let k = 0; k < FINER; k++) {
+          const { from, w } = steps[k];
+          const c = i + from;
+          const at = (m) => src[row + (m < 0 ? 0 : m >= n ? n - 1 : m) * stride];
+          out[a * j2 + (i * FINER + k) * s2] = w[0] * at(c) + w[1] * at(c + 1) + w[2] * at(c + 2) + w[3] * at(c + 3);
+        }
+      }
+    }
+    return out;
+  };
+  const wide = pass(data, cols, rows, 1, cols);
+  return pass(wide, rows, cols * FINER, cols * FINER, 1);
+}
 
 const terrainVertex = `
-  varying vec2 vUv; varying float vH; varying vec3 vN; varying vec3 vP;
-  void main(){ vUv = uv; vH = position.y / ${LIFT.toFixed(2)}; vN = normal; vP = position;
+  varying vec2 vUv; varying vec3 vN; varying vec3 vP;
+  void main(){ vUv = uv; vN = normal; vP = position;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`;
 
 const terrainFragment = `
-  precision highp float;
-  varying vec2 vUv; varying float vH; varying vec3 vN; varying vec3 vP;
-  uniform sampler2D heatA, heatB, seen, marks;
-  uniform float mixAB, time, heatOn, contourOn, trailOn, sweep, fade, sharp;
+  precision highp float; precision highp sampler2D;
+  varying vec2 vUv; varying vec3 vN; varying vec3 vP;
+  uniform sampler2D heatA, heatB, seen, marks, elev;
+  uniform mat3 placeA, placeB; uniform float cell;
+  uniform float mixAB, time, heatOn, contourOn, trailOn, sweep, fade, sharp, shown;
   uniform vec2 centre; uniform vec4 box;
   uniform vec3 eye;
   const vec3 NEON = vec3(1., .373, .122);
@@ -28,17 +57,37 @@ const terrainFragment = `
     return h < .4 ? mix(a,b,h/.4) : h < .75 ? mix(b,c,(h-.4)/.35) : mix(c,d,(h-.75)/.25);
   }
   // Widths are in page pixels, so lines look the same at any sharpness.
-  float line(float v, float w){ float f = fwidth(v) * sharp, soft = .5 / sharp; float d = abs(fract(v - .5) - .5) / max(f, 1e-5);
+  float line(float v, float f, float w){ float soft = .5 / sharp; float d = abs(fract(v - .5) - .5) / max(f, 1e-5);
     return (1. - smoothstep(w - soft, w + soft, d)) * (1. - smoothstep(.22, .6, f)); }
+  // Height from the smoothed grid: the triangles alone give contours corners.
+  float ground(vec2 xz){
+    #ifdef BLENDS
+    return texture2D(elev, xz / cell / vec2(textureSize(elev, 0))).r;
+    #else
+    vec2 q = xz / cell - .5, f = fract(q);
+    ivec2 last = textureSize(elev, 0) - 1, k = ivec2(floor(q));
+    return mix(mix(texelFetch(elev, clamp(k, ivec2(0), last), 0).r, texelFetch(elev, clamp(k + ivec2(1, 0), ivec2(0), last), 0).r, f.x),
+      mix(texelFetch(elev, clamp(k + ivec2(0, 1), ivec2(0), last), 0).r, texelFetch(elev, clamp(k + ivec2(1), ivec2(0), last), 0).r, f.x), f.y);
+    #endif
+  }
+  float likely(sampler2D map, mat3 place){ return texture2D(map, (place * vec3(vP.xz, 1.)).xy).r; }
+  // The picture holds how far inside the searched strip each place is, so its edge is clean at any zoom.
+  float searched(){
+    float inner = texture2D(seen, vUv).r - .5, blur = clamp(fwidth(inner), .01, .4);
+    return smoothstep(-blur, blur, inner);
+  }
   void main(){
+    float vH = ground(vP.xz);
+    // Metres of height each pixel spans, so every contour is equally thick.
+    float climb = length(vec2(dFdx(vH), dFdy(vH))) * sharp;
     vec3 n = normalize(vN);
     float light = clamp(dot(n, normalize(vec3(-.55,.62,-.5))), 0., 1.);
     float high = smoothstep(2450., 3900., vH);
     vec3 col = mix(vec3(.030,.043,.047), vec3(.155,.185,.190), light * (.55 + .45 * high));
 
-    float s = texture2D(seen, vUv).r;
-    float flown = smoothstep(.35, .65, s < time ? 1. : 0.);
-    float h = mix(texture2D(heatA, vUv).r, texture2D(heatB, vUv).r, mixAB);
+    float flown = shown > 0. ? searched() * shown : 0.;
+    float h = likely(heatB, placeB);
+    if (mixAB < 1.) h = mix(likely(heatA, placeA), h, mixAB);
     float dc = distance(vP.xz, centre);
     h *= smoothstep(0., 500., sweep - dc) * heatOn;
     float live = h * (1. - flown * .93);
@@ -53,7 +102,7 @@ const terrainFragment = `
     col = mix(col, lake, smoothstep(.35,.65,m.r));
     col = mix(col, vec3(.13,.27,.42), m.b * .55 * (1. - a) * (1. - m.r));
 
-    float minor = line(vH / 40., .62), major = line(vH / 200., 1.05);
+    float minor = line(vH / 40., climb / 40., .62), major = line(vH / 200., climb / 200., 1.05);
     float ink = max(minor * .40, major * .95) * contourOn * (1. - smoothstep(.35,.65,m.r));
     ink *= mix(1., .62, a);
     col = mix(col, NEON, ink);
@@ -78,7 +127,7 @@ const terrainFragment = `
 
 const pathVertex = `
   attribute vec3 other; attribute float side, end, t, d;
-  uniform vec2 size; uniform float width, leg;
+  uniform vec2 size; uniform float width, leg, time, tail;
   varying float vT, vD, vS, vW;
   void main(){
     vec4 a = projectionMatrix * modelViewMatrix * vec4(position,1.);
@@ -86,6 +135,8 @@ const pathVertex = `
     vec2 pa = a.xy / a.w * size, pb = b.xy / max(b.w,.001) * size;
     // Flights on earlier batteries shrink to a thin grey thread.
     float w = t < leg - .001 ? width * .4 : width;
+    // On the home page the line tapers off behind the drone, so only one stretch of it shows.
+    w *= 1. - .8 * smoothstep(tail * .3, tail, time - t);
     vec2 dir = normalize((pb - pa) * end + 1e-6);
     vec2 off = vec2(-dir.y, dir.x) * side * w - dir * end * w * .5;
     a.xy += off / size * a.w; a.z -= .00012 * a.w;
@@ -93,7 +144,7 @@ const pathVertex = `
 
 const pathFragment = `
   precision highp float;
-  varying float vT, vD, vS, vW; uniform float time, leg, next, spacing; uniform vec3 color;
+  varying float vT, vD, vS, vW; uniform float time, leg, next, spacing, tail, shown; uniform vec3 color;
   void main(){
     float old = step(vT, leg - .001);
     float across = abs(vS) * vW;
@@ -102,7 +153,7 @@ const pathFragment = `
     float gap = step(.5, fract(vD / spacing));
     float a = ahead > .5 ? .85 * gap * (1. - smoothstep(next * .4, next, vT - time)) : 1.;
     vec3 c = mix(vec3(.02,.035,.04), mix(color, vec3(.37,.43,.44), old), core);
-    a *= mix(.85, 1., core);
+    a *= mix(.85, 1., core) * step(time - vT, tail) * shown;
     if (a < .02) discard;
     gl_FragColor = vec4(c, a);
   }`;
@@ -126,12 +177,87 @@ const arrowFragment = `
   precision highp float; varying float vShade;
   void main(){ gl_FragColor = vec4(mix(vec3(1.), vec3(.02,.035,.04), vShade), 1.); }`;
 
+/**
+ * The ground searched so far, as a picture that grows with the drones. For drawing only.
+ * Each dot holds its distance from the edge of the searched strip: 128 is on the edge, more is inside.
+ */
+class Swept {
+  constructor(terrain, routes, swath = FLIGHT.swath) {
+    this.routes = routes;
+    this.cols = Math.round(terrain.width / 12);
+    this.rows = Math.round(terrain.height / 12);
+    this.dx = terrain.width / this.cols;
+    this.dy = terrain.height / this.rows;
+    this.reach = swath / 2 + 7; // a little over, so no hairline gaps show between strips
+    this.data = new Uint8Array(this.rows * this.cols);
+    this.texture = new THREE.DataTexture(this.data, this.cols, this.rows, THREE.RedFormat);
+    this.texture.minFilter = this.texture.magFilter = THREE.LinearFilter;
+    this.texture.needsUpdate = true;
+    this.time = 0;
+    this.next = routes.map(() => 1); // the leg each drone is on
+  }
+
+  show(time) {
+    if (time === this.time) return;
+    if (time < this.time) {
+      this.data.fill(0);
+      this.time = 0;
+      this.next.fill(1);
+    }
+    this.routes.forEach(({ points }, k) => {
+      let i = this.next[k];
+      for (; i < points.length && points[i - 1].t < time; i++) {
+        const a = points[i - 1];
+        const b = points[i];
+        const long = b.t - a.t || 1;
+        this.sweep(a, b, Math.max(0, (this.time - a.t) / long), Math.min(1, (time - a.t) / long));
+        if (b.t > time) break;
+      }
+      this.next[k] = i;
+    });
+    this.time = time;
+    this.texture.needsUpdate = true;
+  }
+
+  /** Add the part of a leg from share u to share v, in short pieces so each touches few dots. */
+  sweep(a, b, u, v) {
+    const { cols, rows, dx, dy, reach, data } = this;
+    const wide = reach + 32;
+    const lx = b.x - a.x;
+    const ly = b.y - a.y;
+    const n = Math.max(1, Math.ceil((Math.hypot(lx, ly) * (v - u)) / 150));
+    for (let j = 0; j < n; j++) {
+      const from = u + ((v - u) * j) / n;
+      const x = a.x + lx * from;
+      const y = a.y + ly * from;
+      const ex = (lx * (v - u)) / n;
+      const ey = (ly * (v - u)) / n;
+      const square = ex * ex + ey * ey || 1;
+      const c0 = Math.max(0, Math.floor((Math.min(x, x + ex) - wide) / dx));
+      const c1 = Math.min(cols - 1, Math.ceil((Math.max(x, x + ex) + wide) / dx));
+      const r0 = Math.max(0, Math.floor((Math.min(y, y + ey) - wide) / dy));
+      const r1 = Math.min(rows - 1, Math.ceil((Math.max(y, y + ey) + wide) / dy));
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) {
+          const px = (c + 0.5) * dx - x;
+          const py = (r + 0.5) * dy - y;
+          const s = Math.max(0, Math.min(1, (px * ex + py * ey) / square));
+          const gap = Math.sqrt((px - ex * s) ** 2 + (py - ey * s) ** 2);
+          const value = Math.max(0, Math.min(255, 128 + (reach - gap) * 4));
+          if (value > data[r * cols + c]) data[r * cols + c] = value;
+        }
+      }
+    }
+  }
+}
+
 export class Scene {
   constructor(canvas, terrain) {
     this.canvas = canvas;
     this.terrain = terrain;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.sharpness = Math.min(devicePixelRatio, 2);
+    // Fine lines look rough at one dot per pixel, so ordinary screens start with extra. Pace takes over from there.
+    this.sharpness = Math.min(devicePixelRatio * 1.5, Math.max(1, Math.min(devicePixelRatio, 2)) * 1.5, 2);
     this.renderer.setPixelRatio(this.sharpness);
     this.renderer.setClearColor(0x0b0f10, 1);
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -152,6 +278,8 @@ export class Scene {
     this.layers = { heat: true, contours: true, paths: true, trails: true };
     this.ray = new THREE.Raycaster();
     this.flight = null;
+    this.dt = 0;
+    this.still = false; // true holds the rotors, for people who ask for less motion
     this.buildTerrain();
     this.resize();
   }
@@ -174,15 +302,29 @@ export class Scene {
       return tex;
     };
     this.makeTexture = float;
-    this.never = float(1, 1, NEVER);
+    // Exact numbers, read cell by cell in the shader.
+    const exact = (rows, cols, data) => {
+      const tex = new THREE.DataTexture(data, cols, rows, THREE.RedFormat, THREE.FloatType);
+      tex.needsUpdate = true;
+      return tex;
+    };
+    this.exactTexture = exact;
+    this.never = new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat);
+    this.never.needsUpdate = true;
     const blank = float(1, 1, 0);
+    const whole = new THREE.Matrix3().scale(1 / t.width, 1 / t.height);
     this.uniforms = {
       heatA: { value: blank }, heatB: { value: blank }, seen: { value: this.never }, marks: { value: this.drawMarks() },
-      mixAB: { value: 1 }, time: { value: 0 }, heatOn: { value: 1 }, contourOn: { value: 1 }, trailOn: { value: 1 },
+      elev: { value: exact(t.rows * FINER, t.cols * FINER, smooth(t.elev, t.rows, t.cols)) }, cell: { value: t.width / t.cols / FINER }, placeA: { value: whole }, placeB: { value: whole },
+      mixAB: { value: 1 }, time: { value: 0 }, shown: { value: 1 }, heatOn: { value: 1 }, contourOn: { value: 1 }, trailOn: { value: 1 },
       sweep: { value: 20000 }, fade: { value: 1 }, sharp: { value: 1 }, centre: { value: new THREE.Vector2() },
       box: { value: new THREE.Vector4() }, eye: { value: new THREE.Vector3() },
     };
-    const mat = new THREE.ShaderMaterial({ vertexShader: terrainVertex, fragmentShader: terrainFragment, uniforms: this.uniforms });
+    // Most graphics cards can blend between exact heights themselves, which is quicker.
+    const blends = this.renderer.extensions.has('OES_texture_float_linear');
+    const elev = this.uniforms.elev.value;
+    if (blends) elev.minFilter = elev.magFilter = THREE.LinearFilter;
+    const mat = new THREE.ShaderMaterial({ vertexShader: terrainVertex, fragmentShader: terrainFragment, uniforms: this.uniforms, defines: blends ? { BLENDS: 1 } : {} });
     this.ground = new THREE.Mesh(geo, mat);
     this.scene.add(this.ground);
   }
@@ -212,7 +354,7 @@ export class Scene {
     strokes(t.trails, '#0f0', 7.5, [9, 19]);
     const tex = new THREE.CanvasTexture(c);
     tex.flipY = false;
-    tex.anisotropy = 8;
+    tex.anisotropy = 4;
     tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
     return tex;
   }
@@ -220,13 +362,27 @@ export class Scene {
   /** Swap in a new heat map; the old one melts into it. */
   setHeat(heat, centre, { sweep = false, instant = false } = {}) {
     const u = this.uniforms;
-    const light = glow(heat);
-    const tex = this.makeTexture(heat.rows, heat.cols, 0);
-    for (let i = 0; i < heat.p.length; i++) tex.image.data[i] = THREE.DataUtils.toHalfFloat(light[i]);
+    // The planner's own cells when there are some: copying them to this page's grid gives ragged edges.
+    const map = heat.own ?? heat;
+    const light = glow(map);
+    // Trails are one cell wide, so lift each cell above its neighbours first or smoothing dims them.
+    const { rows, cols } = map;
+    const crisp = light.map((v, i) => {
+      const c = i % cols;
+      const near = ((c ? light[i - 1] : v) + (c < cols - 1 ? light[i + 1] : v) + (light[i - cols] ?? v) + (light[i + cols] ?? v)) / 4;
+      return Math.max(0, v + (v - near) * 0.7);
+    });
+    const fine = smooth(crisp, rows, cols);
+    const tex = this.makeTexture(rows * FINER, cols * FINER, 0);
+    for (let i = 0; i < fine.length; i++) if (fine[i] > 0.001) tex.image.data[i] = THREE.DataUtils.toHalfFloat(fine[i]);
     tex.needsUpdate = true;
     const old = u.heatA.value;
     u.heatA.value = u.heatB.value;
     u.heatB.value = tex;
+    u.placeA.value = u.placeB.value;
+    // From metres on the ground to a place in the picture, from three of its corners.
+    const [o, e, s] = heat.own ? [[0, 0], [map.cols, 0], [0, map.rows]].map((q) => map.place(...q)) : [[0, 0], [heat.cols * heat.step, 0], [0, heat.rows * heat.step]];
+    u.placeB.value = new THREE.Matrix3().set(e[0] - o[0], s[0] - o[0], o[0], e[1] - o[1], s[1] - o[1], o[1], 0, 0, 1).invert();
     if (old !== u.heatA.value) old.dispose();
     u.mixAB.value = instant ? 1 : 0;
     u.centre.value.set(...centre);
@@ -239,6 +395,15 @@ export class Scene {
 
   height(x, y) { return this.terrain.elevation(x, y) * LIFT; }
 
+  /** Where a flight is drawn above the ground. High ones level out small bumps, as a drone would. */
+  over(x, y, metres) {
+    const here = this.height(x, y);
+    if (metres < 60) return here + metres * LIFT;
+    let sum = here;
+    for (const r of [70, 140]) for (let k = 0; k < 8; k++) sum += this.height(x + r * Math.cos((k * Math.PI) / 4), y + r * Math.sin((k * Math.PI) / 4));
+    return Math.max(sum / 17 + metres * LIFT, here + metres * LIFT * 0.5);
+  }
+
   /** Load a plan into a view: its searched-cells picture, its lines and its drones. */
   setPlan(index, plan, { color = 0xffffff, alt = FLIGHT.agl } = {}) {
     const view = (this.views[index] ??= { rect: [0, 0, 1, 1], time: 0 });
@@ -247,16 +412,10 @@ export class Scene {
       view.group.traverse((o) => o.geometry?.dispose());
       view.seen?.dispose();
     }
-    Object.assign(view, { plan, alt, group: null, seen: null, drones: [], arrows: [] });
+    Object.assign(view, { plan, alt, group: null, swept: null, seen: null, drones: [], arrows: [] });
     if (!plan) return;
-    // A finer grid than the maths uses, so the searched strip has smooth edges.
-    const step = 24;
-    const fine = { step, rows: Math.round(this.terrain.height / step), cols: Math.round(this.terrain.width / step) };
-    const seen = coverTimes(fine, plan.routes, plan.stats?.swath_m);
-    view.seen = this.makeTexture(fine.rows, fine.cols, NEVER);
-    for (let i = 0; i < seen.length; i++) view.seen.image.data[i] = THREE.DataUtils.toHalfFloat(seen[i]);
-    view.seen.minFilter = view.seen.magFilter = THREE.NearestFilter;
-    view.seen.needsUpdate = true;
+    view.swept = new Swept(this.terrain, plan.routes, plan.stats?.swath_m);
+    view.seen = view.swept.texture;
     view.group = new THREE.Group();
     view.paths = plan.routes.map((r) => {
       const mesh = this.buildPath(r, color, alt);
@@ -275,7 +434,6 @@ export class Scene {
 
   buildArrows(route, metres, shared) {
     const q = route.points;
-    const lift = metres * LIFT;
     const position = [], other = [], corner = [], t = [], n = [];
     let count = 0;
     let since = 120;
@@ -284,7 +442,7 @@ export class Scene {
       const b = q[i];
       const len = Math.hypot(b.x - a.x, b.y - a.y);
       for (let s = 240 - since; s < len; s += 240) {
-        const at = (m) => { const u = Math.min(1, m / len); const x = a.x + (b.x - a.x) * u; const y = a.y + (b.y - a.y) * u; return [x, this.height(x, y) + lift, y]; };
+        const at = (m) => { const u = Math.min(1, m / len); const x = a.x + (b.x - a.x) * u; const y = a.y + (b.y - a.y) * u; return [x, this.over(x, y, metres), y]; };
         const here = at(s);
         const there = [here[0] + ((b.x - a.x) / len) * 30, here[1], here[2] + ((b.y - a.y) / len) * 30];
         // Two triangles: a dark one behind (corner x beyond 1.5) and a white one on top.
@@ -313,7 +471,6 @@ export class Scene {
     const pts = [];
     let run = 0;
     const q = route.points;
-    const alt = metres * LIFT;
     for (let i = 0; i < q.length; i++) {
       const a = q[Math.max(0, i - 1)];
       const b = q[i];
@@ -323,7 +480,7 @@ export class Scene {
         const u = j / n;
         const x = a.x + (b.x - a.x) * u;
         const y = a.y + (b.y - a.y) * u;
-        pts.push({ x, y, z: this.height(x, y) + alt, t: a.t + (b.t - a.t) * u, d: run + len * u });
+        pts.push({ x, y, z: this.over(x, y, metres), t: a.t + (b.t - a.t) * u, d: run + len * u });
       }
       run += len;
     }
@@ -350,7 +507,7 @@ export class Scene {
     geo.setIndex(new THREE.BufferAttribute(index, 1));
     const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
       vertexShader: pathVertex, fragmentShader: pathFragment, transparent: true, side: THREE.DoubleSide, depthWrite: false,
-      uniforms: { size: { value: new THREE.Vector2(1, 1) }, width: { value: 4 }, time: { value: 0 }, leg: { value: 0 }, next: { value: 8 }, spacing: { value: 80 }, color: { value: new THREE.Color(color) } },
+      uniforms: { size: { value: new THREE.Vector2(1, 1) }, width: { value: 4 }, time: { value: 0 }, leg: { value: 0 }, next: { value: 8 }, spacing: { value: 80 }, tail: { value: 1e6 }, shown: { value: 1 }, color: { value: new THREE.Color(color) } },
     }));
     mesh.frustumCulled = false;
     mesh.renderOrder = 2;
@@ -439,6 +596,7 @@ export class Scene {
   }
 
   step(dt) {
+    this.dt = dt;
     const u = this.uniforms;
     u.mixAB.value = Math.min(1, u.mixAB.value + dt * 3.2);
     if (u.sweep.value < 20000) u.sweep.value += dt * (2600 + u.sweep.value * 1.6);
@@ -471,18 +629,23 @@ export class Scene {
       const r = this.frameCamera(v);
       gl.setViewport(r.x, this.h - r.y - r.h, r.w, r.h);
       gl.setScissor(r.x, this.h - r.y - r.h, r.w, r.h);
+      v.swept?.show(v.time);
       u.seen.value = v.seen ?? this.never;
       u.time.value = v.time;
+      u.shown.value = v.shown ?? 1;
       for (const o of this.views) if (o.group) o.group.visible = o === v;
       if (v.group) {
         const reach = this.camera.position.distanceTo(this.controls.target);
         v.paths.forEach((p, k) => {
-          p.visible = v.arrows[k].visible = L.paths && (v.only == null || v.only === k);
+          p.visible = L.paths && (v.only == null || v.only === k);
+          v.arrows[k].visible = p.visible && !v.sparse;
+          p.material.uniforms.tail.value = v.tail ?? 1e6;
+          p.material.uniforms.shown.value = v.shown ?? 1;
           const back = v.plan.routes[k].swaps.reduce((m, s) => (s.to <= v.time ? s.to : m), 0);
           p.material.uniforms.leg.value = back;
-          v.arrows[k].material.uniforms.every.value = Math.max(1, Math.round((reach / (v.sparse ? 1100 : 2600)) * (900 / r.h)));
+          v.arrows[k].material.uniforms.every.value = Math.max(1, Math.round((reach / 2600) * (900 / r.h)));
           p.material.uniforms.size.value.set(r.w / 2, r.h / 2);
-          p.material.uniforms.width.value = r.w < 500 ? 2.6 : 3.6;
+          p.material.uniforms.width.value = v.sparse ? 2.4 : r.w < 500 ? 2.6 : 3.6;
           p.material.uniforms.time.value = v.time;
           p.material.uniforms.next.value = v.next ?? 8;
           p.material.uniforms.spacing.value = Math.max(40, reach / 55);
@@ -490,12 +653,17 @@ export class Scene {
         v.plan.routes.forEach((route, i) => {
           const at = droneAt(route, v.time, battery);
           const d = v.drones[i];
-          d.position.set(at.x, this.height(at.x, at.y) + v.alt * LIFT, at.y);
+          d.position.set(at.x, this.over(at.x, at.y, v.alt), at.y);
           d.visible = v.only == null || v.only === i;
           const dist = this.camera.position.distanceTo(d.position);
-          d.scale.setScalar((dist * 0.62 * (v.droneSize ?? 46)) / r.h);
-          if (at.state === 'flying') d.rotation.y = -at.heading;
-          d.userData.spin.forEach((b, k) => { b.rotation.y += k % 2 ? 0.9 : -0.9; });
+          d.scale.setScalar((dist * 0.62 * (v.droneSize ?? 46) * Math.max(0.001, v.shown ?? 1)) / r.h);
+          if (at.state === 'flying') {
+            // Turn into a corner instead of snapping round it.
+            const turn = Math.atan2(Math.sin(-at.heading - d.rotation.y), Math.cos(-at.heading - d.rotation.y));
+            d.rotation.y += this.dt && d.userData.flown ? turn * (1 - Math.exp(-7 * this.dt)) : turn;
+            d.userData.flown = true;
+          }
+          if (!this.still) d.userData.spin.forEach((b, k) => { b.rotation.y += (k % 2 ? 40 : -40) * this.dt; });
         });
       }
       gl.render(this.scene, this.camera);

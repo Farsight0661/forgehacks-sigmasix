@@ -392,12 +392,12 @@ function load() {
     scene.setHeat(state.hero.heat, state.hero.request.lastSeen, { instant: true });
     scene.setPlan(0, state.hero.smart);
     scene.setBox(null);
-    scene.views[0].droneSize = 76;
-    Object.assign(scene.views[0], { next: 0.01, sparse: true });
+    scene.views[0].droneSize = 46;
+    Object.assign(scene.views[0], { next: 0.01, sparse: true, tail: 7 });
   }
   if (v === 'plan') {
     clearSecond();
-    Object.assign(scene.views[0], { next: 10, sparse: false });
+    Object.assign(scene.views[0], { next: 10, sparse: false, tail: undefined, shown: 1 });
     scene.views[0].rect = [0, 0, 1, 1];
     scene.views[0].droneSize = phone.matches ? 40 : 54;
     scene.setPlan(0, state.plan?.smart ?? null);
@@ -418,7 +418,7 @@ function load() {
     const each = (h - 2 * bar - 58 - 44) / 2;
     scene.views[0].rect = tall ? [0, bar / h, 1, each / h] : [0, 0, 0.5, 1];
     scene.views[1].rect = tall ? [0, 1 - each / h, 1, each / h] : [0.5, 0, 0.5, 1];
-    for (const k of scene.views) Object.assign(k, { droneSize: tall ? 34 : 48, next: 5, sparse: false });
+    for (const k of scene.views) Object.assign(k, { droneSize: tall ? 34 : 48, next: 5, sparse: false, tail: undefined, shown: 1 });
     scene.setBox(state.plan.smart.stats ? null : state.plan.box);
   }
   $('player').hidden = !(state.plan && (v === 'plan' || v === 'compare'));
@@ -699,10 +699,12 @@ go();
 addEventListener('resize', () => { scene?.resize(); load(); if (state.view === 'home') drawHome(); });
 
 let heroTime = saved ? 40 : 9;
+let heroShown = 1;
 let then = performance.now();
 let rested = 0;
 let drew = false;
-const pace = new Pace(scene?.sharpness ?? 1);
+const plain = Math.min(devicePixelRatio, 2);
+const pace = new Pace({ start: scene?.sharpness ?? 1, plain, full: Math.max(plain, Math.min(plain * 2, 2)) });
 document.addEventListener('visibilitychange', () => { pace.reset(); then = performance.now(); });
 function frame(now) {
   const dt = Math.min(0.1, (now - then) / 1000);
@@ -729,8 +731,14 @@ function advance(dt) {
     const { smart, request } = state.hero;
     // Hurry through battery swaps, so there is nearly always a drone in the air.
     const flying = smart.routes.some((r) => droneAt(r, heroTime, request.battery).state === 'flying');
-    if (!still.matches) heroTime = heroTime > Math.min(120, smart.end - 2) ? 4 : heroTime + dt * (flying ? 0.55 : 6);
-    scene.views[0].time = heroTime;
+    if (!still.matches) {
+      // At the end, fade the flight out and start again.
+      const over = heroTime >= Math.min(120, smart.end - 2);
+      heroShown = Math.max(0, Math.min(1, heroShown + (over ? -dt : dt) * 1.2));
+      if (!over) heroTime += dt * (flying ? 0.55 : 6);
+      else if (!heroShown) heroTime = 4;
+    }
+    Object.assign(scene.views[0], { time: heroTime, shown: heroShown });
   } else if (state.plan) {
     scene.views.forEach((v, i) => {
       const f = state.view === 'compare' ? foundAt(i ? rival() : state.plan.smart, state.person) : null;
@@ -738,6 +746,7 @@ function advance(dt) {
     });
   } else scene.views[0].time = 0;
   scene.resize();
+  scene.still = still.matches;
   scene.step(dt);
   scene.render(state.plan?.request.battery ?? 25);
   drawPins();
@@ -746,4 +755,4 @@ function advance(dt) {
 requestAnimationFrame(frame);
 
 // For filming and testing: step the clock by hand from the console.
-window.trace = { state, scene, advance, use, load, aim, setServer };
+window.trace = { heroAt: (t) => { heroTime = t; }, state, scene, advance, use, load, aim, setServer };
