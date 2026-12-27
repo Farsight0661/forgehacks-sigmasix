@@ -1,6 +1,6 @@
 # Shared file formats
 
-The project is split into parts that different people build at the same time.
+The project is split into separate parts.
 They only talk to each other through **two kinds of file**. If your code reads
 and writes these files correctly, it will plug into the rest.
 
