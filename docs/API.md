@@ -68,6 +68,22 @@ The grid is in metres, so it is slightly rotated against lat/lon. To place cell
 
 A request that can't be planned gets status 400 and `{"error": "why"}`.
 
+## `POST /api/place`
+
+Send `{"lat": 46.0207, "lon": 7.7491}` for a search map of about 8 x 8 km around any point
+on land. The first time, the server downloads heights, trails, water, buildings and tree
+cover (it needs the internet), then keeps them in `data/processed/`. You get back a map in
+the shape of `web/data/terrain.json`, plus an `id` to send as `area` to `/api/plan`. A point
+that can't be mapped, such as one at sea, gets status 400. A failed download gets 502.
+
+The model learned from US parks only, and the results cover three of them. Plans anywhere
+else are untested, so say so next to any number from them.
+
+## `web/data/places/`
+
+Ten more parks: `<park>.json` (the map) and `<park>_plan.json` (one saved plan), listed in
+`index.json`. Remake them with `python web/tools/export_places.py`.
+
 ## `web/data/plan.json`
 
 The answer to one request (the demo case), in exactly the shape above. Remake it

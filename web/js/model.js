@@ -19,7 +19,7 @@ export const SUBJECTS = {
 /** Turn terrain.json into fast lookups plus a coarser grid for the maths. */
 export function prepareTerrain(json) {
   const bytes = Uint8Array.from(atob(json.elevation_dm_b64), (c) => c.charCodeAt(0));
-  const elev = Float32Array.from(new Uint16Array(bytes.buffer), (v) => v / 10);
+  const elev = Float32Array.from(new Uint16Array(bytes.buffer), (v) => v / 10 + (json.elevation_base_m ?? 0));
   const { rows, cols, cell_size_m: cell } = json;
   const width = cols * cell;
   const height = rows * cell;
@@ -52,7 +52,7 @@ export function prepareTerrain(json) {
   }
   const near = (lines) => distanceField(lines, gr, gc, step);
   return {
-    ...json, elev, width, height, elevation,
+    ...json, elev, width, height, elevation, top: elev.reduce((a, b) => Math.max(a, b)),
     grid: { rows: gr, cols: gc, step, z, slope, water, dTrail: near(json.trails), dRoad: near(json.roads), dStream: near(json.streams) },
     lakeAt: (x, y) => json.lakes.find((l) => inRing(l.ring, x, y)),
   };

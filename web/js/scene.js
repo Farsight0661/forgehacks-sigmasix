@@ -38,6 +38,13 @@ function smooth(data, rows, cols) {
   return pass(wide, rows, cols * FINER, cols * FINER, 1);
 }
 
+/** Heights where the ground starts to get lighter and where it is lightest. Bear Lake's were chosen by eye. */
+function lightRange(t) {
+  if (!t.id) return [2450, 3900];
+  const low = t.elev.reduce((a, b) => Math.min(a, b));
+  return [low, Math.max(t.top, low + 400)];
+}
+
 const terrainVertex = `
   varying vec2 vUv; varying vec3 vN; varying vec3 vP;
   void main(){ vUv = uv; vN = normal; vP = position;
@@ -48,6 +55,7 @@ const terrainFragment = `
   varying vec2 vUv; varying vec3 vN; varying vec3 vP;
   uniform sampler2D heatA, heatB, seen, marks, elev;
   uniform mat3 placeA, placeB; uniform float cell;
+  uniform vec2 heights;
   uniform float mixAB, time, heatOn, contourOn, trailOn, sweep, fade, sharp, shown;
   uniform vec2 centre; uniform vec4 box;
   uniform vec3 eye;
@@ -82,7 +90,7 @@ const terrainFragment = `
     float climb = length(vec2(dFdx(vH), dFdy(vH))) * sharp;
     vec3 n = normalize(vN);
     float light = clamp(dot(n, normalize(vec3(-.55,.62,-.5))), 0., 1.);
-    float high = smoothstep(2450., 3900., vH);
+    float high = smoothstep(heights.x, heights.y, vH);
     vec3 col = mix(vec3(.030,.043,.047), vec3(.155,.185,.190), light * (.55 + .45 * high));
 
     float flown = shown > 0. ? searched() * shown : 0.;
@@ -304,6 +312,18 @@ export class Scene {
     this.resize();
   }
 
+  /** Show a different place. The caller sets its heat map and plans afterwards. */
+  setTerrain(terrain) {
+    this.views.forEach((_, i) => this.setPlan(i, null));
+    this.scene.remove(this.ground);
+    this.ground.geometry.dispose();
+    this.ground.material.dispose();
+    const { heatA, heatB, marks, elev } = this.uniforms;
+    for (const tex of new Set([heatA.value, heatB.value, marks.value, elev.value, this.never])) tex.dispose();
+    this.terrain = terrain;
+    this.buildTerrain();
+  }
+
   buildTerrain() {
     const t = this.terrain;
     const geo = new THREE.PlaneGeometry(t.width, t.height, t.cols - 1, t.rows - 1);
@@ -338,7 +358,7 @@ export class Scene {
       elev: { value: exact(t.rows * FINER, t.cols * FINER, smooth(t.elev, t.rows, t.cols)) }, cell: { value: t.width / t.cols / FINER }, placeA: { value: whole }, placeB: { value: whole },
       mixAB: { value: 1 }, time: { value: 0 }, shown: { value: 1 }, heatOn: { value: 1 }, contourOn: { value: 1 }, trailOn: { value: 1 },
       sweep: { value: 20000 }, fade: { value: 1 }, sharp: { value: 1 }, centre: { value: new THREE.Vector2() },
-      box: { value: new THREE.Vector4() }, eye: { value: new THREE.Vector3() },
+      box: { value: new THREE.Vector4() }, heights: { value: new THREE.Vector2(...lightRange(t)) }, eye: { value: new THREE.Vector3() },
     };
     // Most graphics cards can blend between exact heights themselves, which is quicker.
     const blends = this.renderer.extensions.has('OES_texture_float_linear');
@@ -608,7 +628,7 @@ export class Scene {
     let last = 0;
     for (let s = 0; s < 30000; s += 40) {
       const p = origin.clone().addScaledVector(direction, s);
-      if (p.y < 5200 && p.x > 0 && p.z > 0 && p.x < this.terrain.width && p.z < this.terrain.height && p.y < this.height(p.x, p.z)) {
+      if (p.y < this.terrain.top * LIFT + 1 && p.x > 0 && p.z > 0 && p.x < this.terrain.width && p.z < this.terrain.height && p.y < this.height(p.x, p.z)) {
         for (let k = 0, lo = last, hi = s; k < 8; k++) {
           const mid = (lo + hi) / 2;
           p.copy(origin).addScaledVector(direction, mid);

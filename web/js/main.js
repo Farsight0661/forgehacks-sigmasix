@@ -3,8 +3,9 @@ import { drawFlat } from './flat.js';
 import { showResults } from './results.js';
 import { missionFiles, save, zip } from './mission.js';
 import { Pace } from './pace.js';
+import { setUpPlaces } from './places.js';
 import { fromLonLat, loadForest, noteServer, openShelf, requestPlan, savedPlan, setServer, shelfSize, toLonLat, usingServer } from './backend.js';
-import { SUBJECTS, areaForHalf, drawPerson, droneAt, foundAt, pickExample, planLocally, predict, prepareTerrain, random, rangeAt, shareAt } from './model.js';
+import { SUBJECTS, areaForHalf, drawPerson, droneAt, foundAt, inRing, pickExample, planLocally, predict, prepareTerrain, random, rangeAt, shareAt } from './model.js';
 
 const $ = (id) => document.getElementById(id);
 const phone = matchMedia('(max-width: 900px)');
@@ -16,18 +17,29 @@ const NAMED = ['Bear Lake', 'Emerald Lake', 'Bierstadt Lake', 'Mills Lake', 'The
 
 const answer = await fetch('data/terrain.json');
 noteServer(answer);
-const terrain = prepareTerrain(await answer.json());
-await loadForest(terrain).catch((e) => console.warn('No woods map:', e.message));
-await openShelf(terrain).catch((e) => console.warn('No saved plans:', e.message));
-const saved = await savedPlan(terrain, { lastSeen: terrain.last_seen, home: terrain.home, subject: 'hiker', hours: 3, drones: 1, battery: 25 });
-const lakes = NAMED.map((name) => {
-  const l = terrain.lakes.find((k) => k.name === name);
-  const n = l?.ring.length;
-  return l && { name, x: l.ring.reduce((s, q) => s + q[0], 0) / n, y: l.ring.reduce((s, q) => s + q[1], 0) / n };
-}).filter(Boolean);
+const bear = prepareTerrain(await answer.json()); // Bear Lake, which the landing page always shows
+await loadForest(bear).catch((e) => console.warn('No woods map:', e.message));
+await openShelf(bear).catch((e) => console.warn('No saved plans:', e.message));
+const usual = (t) => ({ lastSeen: t.last_seen, home: t.home, subject: 'hiker', hours: 3, drones: 1, battery: 25 });
+bear.saved = await savedPlan(bear, usual(bear));
+
+const middle = ({ ring }) => [0, 1].map((k) => ring.reduce((s, q) => s + q[k], 0) / ring.length);
+const size = ({ ring }) => Math.abs(ring.reduce((s, [x, y], i) => { const [u, v] = ring[(i + 1) % ring.length]; return s + x * v - u * y; }, 0) / 2);
+/** Lakes worth a label: chosen by hand at Bear Lake, elsewhere the biggest ones with names. */
+function labelled(t) {
+  const names = t === bear ? NAMED : [...new Set(t.lakes.filter((l) => l.name && inRing(l.ring, ...middle(l))).sort((a, b) => size(b) - size(a)).map((l) => l.name))].slice(0, 14);
+  return names.map((name) => {
+    const l = t.lakes.find((k) => k.name === name);
+    const [x, y] = l ? middle(l) : [];
+    return l && { name, x, y };
+  }).filter(Boolean);
+}
+let terrain = bear; // the map on screen
+let lakes = labelled(bear);
 
 const state = {
-  view: '', lastSeen: [...terrain.last_seen], home: [...terrain.home],
+  view: '', place: bear, // the map being planned on
+  lastSeen: [...terrain.last_seen], home: [...terrain.home],
   plan: null,        // the newest plan, for Plan and Compare
   hero: null,        // the landing page's own demo plan
   rival: 'square',   // what Compare shows beside TRACE: 'square', or 'lawn' for the lawnmower
@@ -75,22 +87,23 @@ async function preview() {
   $('hours').style.setProperty('--at', `${((r.hours - 0.5) / 11.5) * 100}%`);
   $('hoursOut').textContent = hoursText(r.hours);
   const asked = (state.asked = {});
-  const trained = await savedPlan(terrain, r);
+  const here = state.place;
+  const trained = await savedPlan(here, r);
   if (state.asked !== asked) return; // the answers changed again while this loaded
-  state.heat = trained?.heat ?? predict(terrain, r);
+  state.heat = trained?.heat ?? predict(here, r);
   state.guess = !trained;
   const half = areaForHalf(state.heat);
   const size = half && `${half.toFixed(1)} km²`;
   $('areaOut').textContent = half == null ? 'They may have left this map. More than half of simulated people like this do.'
     : trained ? `The trained model expects half of people like this within about ${size}.`
-    : `Quick estimate: half of people like this end up within ${size}.${usingServer() || shelfSize() < 2 ? '' : ' Plans from the trained model are saved here for the starting point, 1 drone, and 1, 3 or 6 hours.'}`;
+    : `Quick estimate: half of people like this end up within ${size}.${usingServer() || shelfSize(here) < 2 ? '' : ' Plans from the trained model are saved here for the starting point, 1 drone, and 1, 3 or 6 hours.'}`;
   showGuess();
   if (state.view === 'plan' && !state.plan) scene?.setHeat(state.heat, r.lastSeen);
 }
 const showGuess = () => { $('guess').hidden = !(state.view === 'plan' && !state.plan && state.guess); };
 
 function showPoint() {
-  const [lon, lat] = toLonLat(terrain, ...state.lastSeen);
+  const [lon, lat] = toLonLat(state.place, ...state.lastSeen);
   $('lat').value = lat.toFixed(5);
   $('lon').value = lon.toFixed(5);
   $('lat').removeAttribute('aria-invalid');
@@ -129,12 +142,16 @@ function checkPoint(focus) {
   };
   $('lat').removeAttribute('aria-invalid');
   $('lon').removeAttribute('aria-invalid');
-  for (const [id, name, low, high] of [['lat', 'latitude', 40.276, 40.347], ['lon', 'longitude', -105.695, -105.602]]) {
+  // A little inside the map's edges, which are slightly slanted.
+  const { nw, ne, sw, se } = state.place.corners;
+  const inside = (a, b) => [Math.ceil((a + 0.0015) * 1000) / 1000, Math.floor((b - 0.0015) * 1000) / 1000];
+  const limits = [['lat', 'latitude', ...inside(Math.max(sw[1], se[1]), Math.min(nw[1], ne[1]))], ['lon', 'longitude', ...inside(Math.max(nw[0], sw[0]), Math.min(ne[0], se[0]))]];
+  for (const [id, name, low, high] of limits) {
     const text = $(id).value.trim();
     if (!text) return bad(id, `Type the ${name} of the last place seen, or click the map.`);
     const v = Number(text);
-    if (Number.isNaN(v)) return bad(id, `The ${name} should be a number, such as ${id === 'lat' ? '40.31199' : '-105.64550'}.`);
-    if (v < low || v > high) return bad(id, `That ${name} is off this map. Use a number from ${low} to ${high}.`);
+    if (Number.isNaN(v)) return bad(id, `The ${name} should be a number, such as ${((low + high) / 2).toFixed(5)}.`);
+    if (v < low || v > high) return bad(id, `That ${name} is off this map. Use a number from ${low} to ${high}, or change the place above.`);
   }
   const at = fromLonLat(terrain, Number($('lon').value), Number($('lat').value));
   const lake = terrain.lakeAt(...at);
@@ -171,7 +188,9 @@ async function plan(e) {
     scene?.setHeat(state.heat, r.lastSeen, { sweep: !still.matches });
     await wait(700);
     say(r.drones > 1 ? `Planning ${r.drones} flights` : 'Planning the flight');
-    const [answer] = await Promise.all([requestPlan(terrain, r), wait(700)]);
+    const here = state.place;
+    const [answer] = await Promise.all([requestPlan(here, r), wait(700)]);
+    if (here !== state.place) return; // they moved to another place meanwhile
     use(answer);
     state.borrowed = false;
     showDone();
@@ -225,10 +244,10 @@ function showDone() {
   form.hidden = true;
   $('done').hidden = false;
   $('doneTitle').textContent = r.drones > 1 ? `${r.drones} drone flights ready` : 'Drone flight ready';
-  $('recap').textContent = `${SUBJECTS[r.subject].label}, missing ${hoursText(r.hours)}.`;
+  $('recap').textContent = `${SUBJECTS[r.subject].label}, missing ${hoursText(r.hours)}, ${state.place.short ?? 'Bear Lake'}.`;
   const real = smart.stats;
   const facts = real ? [
-    [`Chance found in ${hoursText(state.plan.horizon / 60)}`, rangeAt(smart, state.plan.horizon)],
+    [state.place.untested ? `The model's own guess at the chance found in ${hoursText(state.plan.horizon / 60)}. Untested here` : `Chance found in ${hoursText(state.plan.horizon / 60)}`, rangeAt(smart, state.plan.horizon)],
     ['Batteries used', real.batteries],
     ['Height above ground', `${Math.round(real.min_clearance_m)}–${Math.round(real.max_height_above_ground_m)} m`],
   ] : [
@@ -249,7 +268,7 @@ function showDone() {
     li.onpointerenter = () => showOnly(i);
     li.onpointerleave = () => showOnly(state.only);
   });
-  $('source').textContent = state.plan.source === 'sample' ? 'Sample plan from the simple preview model in this page, not the trained one.' : `Planned with the trained model. The chances are right only if its map is right.${smart.parked ? ' They allow for the person walking on during the search.' : ''}${smart.byMinuteLow ? ` ${RANGE}` : ''}`;
+  $('source').textContent = state.plan.source === 'sample' ? 'Sample plan from the simple preview model in this page, not the trained one.' : `Planned with the trained model. The chances are right only if its map is right.${smart.parked ? ' They allow for the person walking on during the search.' : ''}${smart.byMinuteLow ? ` ${RANGE}` : ''}${state.place.note ? ` ${state.place.note}` : ''}`;
   $('doneTitle').focus({ preventScroll: true });
 }
 
@@ -275,8 +294,11 @@ $('change').onclick = () => {
 
 /* ---------- saving mission files ---------- */
 
+const BEFORE = $('beforeText').textContent;
 $('exportBtn').onclick = () => {
-  const files = missionFiles(terrain, state.plan.smart, state.plan.request.home);
+  const high = state.plan.smart.stats?.max_height_above_ground_m;
+  $('beforeText').textContent = state.place === bear ? BEFORE : `Take off from the launch point on the map, because every height is measured from there. The files are made for QGroundControl and PX4 drones, but not yet tested in the app or on a real drone. ${high ? `This plan goes up to ${Math.round(high)} metres above the ground. ` : ''}The US and many other countries normally cap drones at about 120. Check the local rules first. Many parks do not allow drones without permission.`;
+  const files = missionFiles(state.place, state.plan.smart, state.plan.request.home);
   $('fileNote').textContent = '';
   $('fileList').replaceChildren(...files.map((f) => {
     const li = document.createElement('li');
@@ -444,6 +466,7 @@ function showRival() {
     const lows = Math.abs(gap) < 2 ? 'they are about level' : `${gap > 0 ? 'TRACE' : `the ${short}`} finds ${Math.abs(gap)} more`;
     $('assume').textContent = `Of 100 simulated people ${smart.parked ? 'who stay put ' : ''}here, TRACE finds ${rangeAt(smart, horizon).slice(0, -1)}, the ${short} ${rangeAt(second, horizon).slice(0, -1)}. This replay shows the high number. At the low number, ${lows}.`;
   }
+  if (state.place.untested) $('assume').textContent += ' TRACE is untested here.';
   $('sideB').querySelector('h2').textContent = RIVALS[key].name;
   $('rivals').hidden = !state.plan.square || !state.plan.lawn;
   for (const b of $('rivals').children) b.setAttribute('aria-pressed', b.dataset.rival === key);
@@ -516,8 +539,9 @@ function go(name = location.hash.slice(1)) {
   }
   document.title = { home: 'TRACE drone search planner', plan: 'Plan a search, TRACE', compare: 'Compare, TRACE', results: 'Results, TRACE' }[want];
   scrollTo(0, 0);
+  if (want !== 'results') show(want === 'home' ? bear : state.place);
   if (want === 'compare' && !state.plan) {
-    use(saved ?? planLocally(terrain, read()));
+    use(terrain.saved ?? planLocally(terrain, read()));
     state.borrowed = true; // made for this screen only, so the planner still opens on its form
   }
   if (want === 'plan' && state.borrowed) clearPlan();
@@ -539,6 +563,50 @@ document.addEventListener('click', (e) => {
   e.preventDefault();
   go(name);
   try { if (location.hash !== `#${name}`) location.hash = name; } catch { /* the screen has already changed */ }
+});
+
+/* ---------- choosing a place ---------- */
+
+/** Put a place's map on screen. load() and aim() then fill it in. */
+function show(t) {
+  if (t === terrain) return;
+  terrain = t;
+  lakes = labelled(t);
+  scene?.setTerrain(t);
+  $('map').setAttribute('aria-label', `3D map of ${t.short ?? 'Bear Lake'}. Drag to turn, scroll to zoom, click to set a point. Coordinates can also be typed in the panel.`);
+}
+
+setUpPlaces({
+  bear, current: () => state.place, canDownload: usingServer,
+  /** A map file as the page uses it, with its saved plans when it has some. */
+  async prepare(json, { short, where, note, untested, plans }) {
+    const t = Object.assign(prepareTerrain(json), { short, where, note, untested });
+    await loadForest(t);
+    if (plans) await openShelf(t, plans);
+    t.saved = await savedPlan(t, usual(t));
+    return t;
+  },
+  choose(t) {
+    if (t === state.place) return;
+    clearPlan();
+    play(false);
+    Object.assign(state, { place: t, lastSeen: [...t.last_seen], home: [...t.home], person: null, only: null, time: 0 });
+    pickHome(false);
+    problem();
+    showPoint();
+    $('chip').hidden = true;
+    $('placeName').textContent = t.short ?? 'Bear Lake';
+    $('placeNote').hidden = !t.note;
+    $('placeNote').textContent = t.note ?? '';
+    $('placeCredit').textContent = t === bear ? '' : t.credit;
+    state.heat = t.saved?.heat ?? predict(t, read());
+    if (state.view === 'plan') {
+      show(t);
+      load();
+      aim(0);
+    }
+    preview();
+  },
 });
 
 /* ---------- map buttons ---------- */
@@ -647,13 +715,13 @@ const MISSING = [['hiker', 'Hiker'], ['elderly', 'Elderly person']];
 async function drawHome() {
   if (homeDrawn === innerWidth) return;
   homeDrawn = innerWidth;
-  const base = { lastSeen: terrain.last_seen, home: terrain.home, hours: 3, drones: 1, battery: 25 };
-  const maps = await Promise.all(MISSING.map(([subject]) => savedPlan(terrain, { ...base, subject })));
+  const base = { lastSeen: bear.last_seen, home: bear.home, hours: 3, drones: 1, battery: 25 };
+  const maps = await Promise.all(MISSING.map(([subject]) => savedPlan(bear, { ...base, subject })));
   const trained = maps.every(Boolean);
-  const centre = [terrain.last_seen[0] - 100, terrain.last_seen[1] + 150];
+  const centre = [bear.last_seen[0] - 100, bear.last_seen[1] + 150];
   $('spreadNote').textContent = trained ? 'From the trained model, 3 hours after each was last seen near Bear Lake.' : 'Quick estimate from the simple preview model, 3 hours after each was last seen near Bear Lake.';
   $('spread').replaceChildren(...MISSING.map(([subject, name], k) => {
-    const heat = trained ? maps[k].heat : predict(terrain, { ...base, subject });
+    const heat = trained ? maps[k].heat : predict(bear, { ...base, subject });
     const d = document.createElement('div');
     const c = Object.assign(document.createElement('canvas'), { className: 'flat' });
     c.setAttribute('role', 'img');
@@ -661,7 +729,7 @@ async function drawHome() {
     const p = document.createElement('p');
     p.append(Object.assign(document.createElement('b'), { textContent: name }));
     d.append(c, p);
-    requestAnimationFrame(() => drawFlat(c, terrain, { centre, span: 5400, heat, points: [{ at: terrain.last_seen }] }));
+    requestAnimationFrame(() => drawFlat(c, bear, { centre, span: 5400, heat, points: [{ at: bear.last_seen }] }));
     return d;
   }));
   const p = state.hero;
@@ -674,21 +742,21 @@ async function drawHome() {
     const t = document.createElement('p');
     t.append(Object.assign(document.createElement('span'), { textContent: name }));
     d.append(c, t);
-    requestAnimationFrame(() => drawFlat(c, terrain, { centre: lastSeen, span: 6400, heat: p.heat, seen: plan.seen, time: 60, routes: plan.routes, minor: 0.3, points: [{ at: lastSeen }] }));
+    requestAnimationFrame(() => drawFlat(c, bear, { centre: lastSeen, span: 6400, heat: p.heat, seen: plan.seen, time: 60, routes: plan.routes, minor: 0.3, points: [{ at: lastSeen }] }));
     return d;
   }));
   $('pairNote').textContent = `Where each search has been 1 hour after launch. Grey ground has been searched.${p.smart.stats ? '' : ' Sample plan.'} Simulated.`;
-  requestAnimationFrame(() => drawFlat($('corridor'), terrain, { centre: [5900, 3500], span: 5000, corridor: terrain.roads, minor: 0.4 }));
+  requestAnimationFrame(() => drawFlat($('corridor'), bear, { centre: [5900, 3500], span: 5000, corridor: bear.roads, minor: 0.4 }));
 }
 
 /* ---------- start ---------- */
 
 showPoint();
-state.hero = saved ?? planLocally(terrain, { lastSeen: terrain.last_seen, home: terrain.home, subject: 'hiker', hours: 3, drones: 1, battery: 25 });
+state.hero = bear.saved ?? planLocally(bear, { lastSeen: bear.last_seen, home: bear.home, subject: 'hiker', hours: 3, drones: 1, battery: 25 });
 {
   const { subject, hours, drones } = state.hero.request;
-  $('heroNote').textContent = `${saved ? 'Planned by the trained model' : 'Sample plan'}: ${drones} drone${drones > 1 ? 's' : ''}, ${SUBJECTS[subject].label.toLowerCase()} missing ${hoursText(hours)}, Bear Lake, Colorado`;
-  $('chip').hidden = !!saved;
+  $('heroNote').textContent = `${bear.saved ? 'Planned by the trained model' : 'Sample plan'}: ${drones} drone${drones > 1 ? 's' : ''}, ${SUBJECTS[subject].label.toLowerCase()} missing ${hoursText(hours)}, Bear Lake, Colorado`;
+  $('chip').hidden = !!bear.saved;
 }
 state.heat = state.hero.heat;
 preview();
@@ -698,7 +766,7 @@ go();
 
 addEventListener('resize', () => { scene?.resize(); load(); if (state.view === 'home') drawHome(); });
 
-let heroTime = saved ? (still.matches ? 33 : 26) : 9; // moments when the flight line reads clearly
+let heroTime = bear.saved ? (still.matches ? 33 : 26) : 9; // moments when the flight line reads clearly
 let heroShown = 1;
 let then = performance.now();
 let rested = 0;
@@ -760,4 +828,4 @@ function advance(dt) {
 requestAnimationFrame(frame);
 
 // For filming and testing: step the clock by hand from the console.
-window.trace = { heroAt: (t) => { heroTime = t; }, state, scene, advance, use, load, aim, setServer };
+window.trace = { heroAt: (t) => { heroTime = t; }, state, scene, advance, use, load, aim, setServer, get terrain() { return terrain; } };

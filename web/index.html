@@ -108,8 +108,8 @@
 
   <div class="band end">
     <div class="wrap">
-      <h2>Try it on the Bear Lake map</h2>
-      <p class="lede">Click where someone was last seen, set how long they have been missing, and watch the drones go. It runs right here in your browser.</p>
+      <h2>Try it on a real place</h2>
+      <p class="lede">Start at Bear Lake or pick one of ten other US parks. With TRACE running on your own computer, you can pick almost anywhere on land. Click where someone was last seen, set how long they have been missing, and watch the drones go.</p>
       <p class="acts"><a class="go" href="#plan">Open the planner</a><a class="quiet" href="#results">See the test results</a></p>
     </div>
   </div>
@@ -128,6 +128,8 @@
   <aside class="panel">
     <form id="form" novalidate>
       <h1>Plan a drone search</h1>
+      <div><button type="button" class="place" id="placeBtn" aria-haspopup="dialog"><span><small>Search area</small><b id="placeName">Bear Lake</b></span><i>Change</i></button>
+        <p class="hint" id="placeNote" hidden></p></div>
       <fieldset><legend>Last place seen</legend>
         <div class="coords"><label for="lat">Latitude<input id="lat" inputmode="decimal" autocomplete="off"></label><label for="lon">Longitude<input id="lon" inputmode="decimal" autocomplete="off"></label></div>
         <p class="hint"><span id="where" role="status">Click the map to move it.</span> <button type="button" class="text" id="moveHome" aria-pressed="false">Move launch point</button></p>
@@ -145,6 +147,7 @@
       </div>
       <button class="go" id="planBtn" type="submit">Plan drone flights</button>
       <p class="problem" id="problem" role="alert" hidden></p>
+      <p class="hint" id="placeCredit"></p>
     </form>
 
     <div id="done" hidden>
@@ -217,6 +220,19 @@
 </section>
 </main>
 
+<dialog id="places" class="places" aria-labelledby="placesT">
+  <div class="top"><h2 id="placesT">Where is the search?</h2><button type="button" class="quiet" id="placesClose">Close</button></div>
+  <div class="world"><canvas id="world" role="img" aria-label="World map. The same places are in the list below, and coordinates can be typed."></canvas>
+    <div class="zoom"><button type="button" id="zoomIn" aria-label="Zoom in">+</button><button type="button" id="zoomOut" aria-label="Zoom out">−</button></div></div>
+  <form id="pointForm" class="point" novalidate>
+    <label for="pLat">Latitude<input id="pLat" inputmode="decimal" autocomplete="off" placeholder="46.0207"></label><label for="pLon">Longitude<input id="pLon" inputmode="decimal" autocomplete="off" placeholder="7.7491"></label>
+    <button class="go" id="pointGo" type="submit">Get this map</button>
+  </form>
+  <p class="hint" id="pointNote" role="status"></p>
+  <p class="problem" id="pointProblem" role="alert" hidden></p>
+  <h3>Ready to use</h3><ul id="placeList"></ul>
+</dialog>
+
 <dialog id="files" aria-labelledby="filesT"><form method="dialog"><h2 id="filesT">Load these flights onto a drone</h2>
   <ol class="steps">
     <li>Save the files below and unzip them. Each one is a single battery's flight.</li>
@@ -226,7 +242,7 @@
     <li>After each battery swap, open and upload that drone's next file.</li>
   </ol>
   <p class="acts"><button type="button" class="go" id="saveAll" autofocus></button><button class="quiet" value="close">Close</button></p><p class="hint" id="fileNote" role="status"></p>
-  <div class="before"><h3>Before you fly</h3><p>Take off from the launch point on the map, because every height is measured from there. The files are made for QGroundControl and PX4 drones, but not yet tested in the app or on a real drone. Near cliffs a route can be up to about 350 metres above the ground, and US rules normally cap drones at about 120. Rocky Mountain National Park does not allow drones without its permission.</p></div>
+  <div class="before"><h3>Before you fly</h3><p id="beforeText">Take off from the launch point on the map, because every height is measured from there. The files are made for QGroundControl and PX4 drones, but not yet tested in the app or on a real drone. Near cliffs a route can be up to about 350 metres above the ground, and US rules normally cap drones at about 120. Rocky Mountain National Park does not allow drones without its permission.</p></div>
   <h3>Or save one flight</h3><ul id="fileList"></ul></form></dialog>
 
 <script>

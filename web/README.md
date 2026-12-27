@@ -28,6 +28,8 @@ because browsers block pages opened that way from loading the map data.
 | `js/backend.js` | Sends requests to the Python server and reads its answers |
 | `js/pace.js` | Lowers the map's sharpness on slow graphics, and raises it again |
 | `js/mission.js` | Makes the QGroundControl `.plan` files |
+| `js/places.js` | The "Where is the search?" window: world map, coordinates and ready-made parks |
+| `data/places/`, `data/world.json` | Ten more parks (`python web/tools/export_places.py`), and the world map's outlines and cities (Natural Earth, public domain) |
 | `js/results.js` | Results page, from `data/benchmark.json` |
 | `data/terrain.json` | Bear Lake elevation, trails and lakes. Remake with `python web/tools/export_terrain.py` |
 | `data/plan.json` | One saved plan from the trained model, from `scripts/plan_search.py` |
