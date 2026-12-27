@@ -46,8 +46,9 @@ class PlanService:
                 raise BadRequest("unknown area")
             built = DATA_DIR / "processed" / name / "terrain.npz"
             shipped = REPO_ROOT / "models" / f"terrain_{name}.npz"
-            path = built if built.exists() else shipped
-            if not path.exists():
+            park = DATA_DIR / "simulations" / "terrain" / name / "terrain.npz"
+            path = next((p for p in (built, shipped, park) if p.exists()), None)
+            if path is None:
                 raise BadRequest(f"no terrain for area {name!r}; run: python scripts/prepare_parks.py --area {name}")
             g = load_grid(path)
             self.areas[name] = (g, TerrainFeatures(g))

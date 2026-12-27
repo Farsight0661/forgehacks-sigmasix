@@ -381,3 +381,35 @@ dialog .quiet { min-height: 44px; }
 }
 @media (max-width: 380px) { .hundred span { white-space: normal; line-height: 1.15; min-height: 2.3em; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+
+/* Choosing a place */
+.place { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 7px 12px 4px; border: 1.5px solid var(--edge); border-radius: 6px; background: var(--raised); text-align: left; }
+.place:hover { background: #223033; }
+.place small { display: block; color: var(--soft); font-size: 13px; line-height: 1.2; }
+.place b { display: block; line-height: 1.2; overflow-wrap: anywhere; }
+.place i { font-style: normal; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+#placeCredit { margin: 0; font-size: 12px; }
+#placeCredit:empty { display: none; }
+.places { width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 22px 24px; }
+.places .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.world { position: relative; margin-top: 14px; }
+.world canvas { display: block; width: 100%; aspect-ratio: 2.35; border-radius: 6px; background: #0a1c30; touch-action: none; cursor: grab; }
+.world[data-pick] canvas { cursor: crosshair; }
+.zoom { position: absolute; right: 10px; top: 10px; display: grid; border-radius: 6px; overflow: clip; box-shadow: 0 0 0 1px var(--edge); }
+.zoom button { width: 44px; height: 44px; border: 0; background: var(--ground); font-size: 24px; font-weight: 700; line-height: 1; }
+.zoom button:hover { background: #223033; }
+.zoom :focus-visible { outline-offset: -4px; }
+.point { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; }
+.point label { font-size: 14px; color: var(--soft); }
+.point input { display: block; width: 100%; height: 48px; margin-top: 4px; padding: 4px 12px 0; border: 1.5px solid var(--edge); border-radius: 5px; background: var(--ground); color: var(--ink); font-size: 16px; }
+#placeList { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin-bottom: 0; }
+#placeList button { width: 100%; height: 100%; min-height: 48px; padding: 9px 12px 6px; border: 1.5px solid var(--line); border-radius: 6px; background: none; text-align: left; font-weight: 700; line-height: 1.25; }
+#placeList button:hover { background: #223033; border-color: var(--edge); }
+#placeList button[aria-pressed=true] { border-color: #fff; background: var(--ground); }
+#placeList small { font-weight: 500; line-height: 1.25; }
+.places [disabled] { opacity: .6; cursor: progress; }
+@media (max-width: 900px) {
+  .places { padding: 16px; }
+  .world canvas { aspect-ratio: 1.5; }
+  .point { grid-template-columns: 1fr 1fr; } .point .go { grid-column: 1 / -1; }
+}

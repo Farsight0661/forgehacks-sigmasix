@@ -1,0 +1,242 @@
+[
+ {
+  "id": "smokies",
+  "name": "Mount Le Conte",
+  "where": "Great Smoky Mountains National Park, Tennessee",
+  "role": "test",
+  "lat": 35.65,
+  "lon": -83.445,
+  "request": {
+   "area": "smokies",
+   "last_seen": {
+    "lon": -83.44464751996276,
+    "lat": 35.64146087803223
+   },
+   "home": {
+    "lon": -83.45157582550617,
+    "lat": 35.62969215190268
+   },
+   "subject": "hiker",
+   "hours_missing": 3.0,
+   "drones": 1,
+   "battery_min": 25.0,
+   "horizon_min": 180.0
+  }
+ },
+ {
+  "id": "cascades",
+  "name": "Rainy Pass",
+  "where": "North Cascades, Washington",
+  "role": "test",
+  "lat": 48.51,
+  "lon": -120.72,
+  "request": {
+   "area": "cascades",
+   "last_seen": {
+    "lon": -120.73451319195796,
+    "lat": 48.50468637411584
+   },
+   "home": {
+    "lon": -120.73080051930889,
+    "lat": 48.50596279618409
+   },
+   "subject": "hiker",
+   "hours_missing": 3.0,
+   "drones": 1,
+   "battery_min": 25.0,
+   "horizon_min": 180.0
+  }
+ },
+ {
+  "id": "lassen",
+  "name": "Lassen Peak",
+  "where": "Lassen Volcanic National Park, California",
+  "role": "validation",
+  "lat": 40.48,
+  "lon": -121.49,
+  "request": {
+   "area": "lassen",
+   "last_seen": {
+    "lon": -121.50079657039346,
+    "lat": 40.47910688778381
+   },
+   "home": {
+    "lon": -121.50088673256934,
+    "lat": 40.47505420250575
+   },
+   "subject": "hiker",
+   "hours_missing": 3.0,
+   "drones": 1,
+   "battery_min": 25.0,
+   "horizon_min": 180.0
+  }
+ },
+ {
+  "id": "teton",
+  "name": "Jenny Lake",
+  "where": "Grand Teton National Park, Wyoming",
+  "role": "train",
+  "lat": 43.752,
+  "lon": -110.755,
+  "request": {
+   "area": "teton",
+   "last_seen": {
+    "lon": -110.74407111322373,
+    "lat": 43.74951987553797
+   },
+   "home": {
+    "lon": -110.73588540161072,
+    "lat": 43.74680008234933
+   },
+   "subject": "hiker",
+   "hours_missing": 3.0,
+   "drones": 1,
+   "battery_min": 25.0,
+   "horizon_min": 180.0
+  }
+ },
+ {
+  "id": "rainier",
+  "name": "Paradise",
+  "where": "Mount Rainier National Park, Washington",
+  "role": "train",
+  "lat": 46.78,
+  "lon": -121.735,
+  "request": {
+   "area": "rainier",
+   "last_seen": {
+    "lon": -121.72720476962643,
+    "lat": 46.7777656620091
+   },
+   "home": {
+    "lon": -121.72950490827554,
+    "lat": 46.78022101947377
+   },
+   "subject": "hiker",
+   "hours_missing": 3.0,
+   "drones": 1,
+   "battery_min": 25.0,
+   "horizon_min": 180.0
+  }
+ },
+ {
+  "id": "glacier",
+  "name": "Many Glacier",
+  "where": "Glacier National Park, Montana",
+  "role": "train",
+  "lat": 48.79,
+  "lon": -113.68,
+  "request": {
+   "area": "glacier",
+   "last_seen": {
+    "lon": -113.67250778496093,
+    "lat": 48.78746699652866
+   },
+   "home": {
+    "lon": -113.66087602111737,
+    "lat": 48.79151513252755
+   },
+   "subject": "hiker",
+   "hours_missing": 3.0,
+   "drones": 1,
+   "battery_min": 25.0,
+   "horizon_min": 180.0
+  }
+ },
+ {
+  "id": "olympic",
+  "name": "Sol Duc",
+  "where": "Olympic National Park, Washington",
+  "role": "train",
+  "lat": 47.95,
+  "lon": -123.83,
+  "request": {
+   "area": "olympic",
+   "last_seen": {
+    "lon": -123.82936579684774,
+    "lat": 47.95125259666024
+   },
+   "home": {
+    "lon": -123.83504679811637,
+    "lat": 47.95472040067224
+   },
+   "subject": "hiker",
+   "hours_missing": 3.0,
+   "drones": 1,
+   "battery_min": 25.0,
+   "horizon_min": 180.0
+  }
+ },
+ {
+  "id": "shenandoah",
+  "name": "Old Rag",
+  "where": "Shenandoah National Park, Virginia",
+  "role": "train",
+  "lat": 38.555,
+  "lon": -78.33,
+  "request": {
+   "area": "shenandoah",
+   "last_seen": {
+    "lon": -78.32913900619914,
+    "lat": 38.555057431711425
+   },
+   "home": {
+    "lon": -78.3389982991222,
+    "lat": 38.54906530584256
+   },
+   "subject": "hiker",
+   "hours_missing": 3.0,
+   "drones": 1,
+   "battery_min": 25.0,
+   "horizon_min": 180.0
+  }
+ },
+ {
+  "id": "whites",
+  "name": "Franconia Notch",
+  "where": "White Mountains, New Hampshire",
+  "role": "train",
+  "lat": 44.142,
+  "lon": -71.665,
+  "request": {
+   "area": "whites",
+   "last_seen": {
+    "lon": -71.66344893663421,
+    "lat": 44.14119556939549
+   },
+   "home": {
+    "lon": -71.68076911485537,
+    "lat": 44.14268079820896
+   },
+   "subject": "hiker",
+   "hours_missing": 3.0,
+   "drones": 1,
+   "battery_min": 25.0,
+   "horizon_min": 180.0
+  }
+ },
+ {
+  "id": "yosemite",
+  "name": "Yosemite Valley",
+  "where": "Yosemite National Park, California",
+  "role": "train",
+  "lat": 37.735,
+  "lon": -119.56,
+  "request": {
+   "area": "yosemite",
+   "last_seen": {
+    "lon": -119.56380958034458,
+    "lat": 37.73082734750567
+   },
+   "home": {
+    "lon": -119.56150327299149,
+    "lat": 37.73304016447289
+   },
+   "subject": "hiker",
+   "hours_missing": 3.0,
+   "drones": 1,
+   "battery_min": 25.0,
+   "horizon_min": 180.0
+  }
+ }
+]

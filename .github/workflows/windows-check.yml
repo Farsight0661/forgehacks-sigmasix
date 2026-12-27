@@ -1,0 +1,34 @@
+name: windows-check
+on:
+  push:
+    branches: [claude/project-thread-yuyabg]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - name: Plan at new places through the real server
+        shell: python
+        run: |
+          import json, subprocess, sys, time, urllib.request
+          p = subprocess.Popen([sys.executable, "scripts/serve.py"])
+          def post(path, body):
+              r = urllib.request.Request("http://localhost:8000" + path, json.dumps(body).encode())
+              return json.load(urllib.request.urlopen(r, timeout=300))
+          for _ in range(180):
+              try:
+                  js = urllib.request.urlopen("http://localhost:8000/js/main.js"); break
+              except OSError: time.sleep(1)
+          print("js served as", js.headers["Content-Type"])
+          for lat, lon in ((46.0207, 7.7491), (36.2, -116.87)):
+              t = time.time(); m = post("/api/place", {"lat": lat, "lon": lon}); t1 = time.time()
+              plan = post("/api/plan", {"area": m["id"], "last_seen": {"lat": lat, "lon": lon}})
+              print(m["id"], "map", round(t1 - t), "s, plan", round(time.time() - t1), "s, chance", plan["smart"]["found_by_minute"][-1], flush=True)
+          p.kill()

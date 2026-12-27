@@ -115,36 +115,50 @@ export function readPlan(terrain, reply) {
 
 /** Lets a pretend person be missed the way the planner assumes: more often under trees than in the open. */
 export async function loadForest(terrain) {
-  const r = await fetch('data/forest.json');
-  const f = await r.json();
-  const bits = Uint8Array.from(atob(f.forest_bits_b64), (c) => c.charCodeAt(0));
+  const f = terrain.forest ?? await fetch('data/forest.json').then((r) => r.json());
   terrain.credit += ` Tree cover: ${f.credit}.`;
   const frame = { corners: f.corners, width: f.cols, height: f.rows };
-  terrain.spotChance = (x, y) => {
-    const [c, r2] = fromLonLat(frame, ...toLonLat(terrain, x, y)).map(Math.floor);
-    const i = r2 * f.cols + c;
-    return (bits[i >> 3] >> (7 - (i & 7))) & 1 ? FLIGHT.seeTrees : FLIGHT.seeOpen;
+  /** Reads a yes/no map on the planner's grid at a spot on this page's map. */
+  const reader = (text) => {
+    const bits = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+    return (x, y) => {
+      const [c, r] = fromLonLat(frame, ...toLonLat(terrain, x, y)).map(Math.floor);
+      if (c < 0 || r < 0 || c >= f.cols || r >= f.rows) return false;
+      const i = r * f.cols + c;
+      return ((bits[i >> 3] >> (7 - (i & 7))) & 1) === 1;
+    };
   };
+  const woods = reader(f.forest_bits_b64);
+  terrain.spotChance = (x, y) => (woods(x, y) ? FLIGHT.seeTrees : FLIGHT.seeOpen);
+  if (f.lake_bits_b64) {
+    // Count as lakes what the planner does, so a narrow river can still be crossed or picked.
+    const lake = reader(f.lake_bits_b64);
+    const named = terrain.lakeAt;
+    terrain.lakeAt = (x, y) => (lake(x, y) ? named(x, y) ?? {} : undefined);
+    const { cols, step, water } = terrain.grid;
+    for (let i = 0; i < water.length; i++) water[i] = lake(((i % cols) + 0.5) * step, (Math.floor(i / cols) + 0.5) * step) ? 1 : 0;
+  }
 }
 
-/* The trained model's saved answers, listed in data/plans/index.json, for when no server is running. */
-let shelf = [];
+/* The trained model's saved answers, for when no server is running. */
+const shelves = new Map(); // each place's map, to its saved answers
 
-export async function openShelf(terrain) {
-  const r = await fetch('data/plans/index.json');
-  shelf = (await r.json()).map(({ file, request: q }) => ({
+/** Bear Lake's are listed in data/plans/index.json. Other places pass their own list. */
+export async function openShelf(terrain, list) {
+  const saved = list ?? await fetch('data/plans/index.json').then((r) => r.json());
+  shelves.set(terrain, saved.map(({ file, request: q }) => ({
     file, subject: q.subject, hours: q.hours_missing, drones: q.drones, battery: q.battery_min,
     lastSeen: fromLonLat(terrain, q.last_seen.lon, q.last_seen.lat), home: fromLonLat(terrain, q.home.lon, q.home.lat),
-  }));
+  })));
 }
 
-export const shelfSize = () => shelf.length;
+export const shelfSize = (terrain) => shelves.get(terrain)?.length ?? 0;
 
 const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 30;
 
 /** The saved plan for exactly this request, or null. */
 export async function savedPlan(terrain, request) {
-  const hit = shelf.find((s) => ['subject', 'hours', 'drones', 'battery'].every((k) => s[k] === request[k])
+  const hit = shelves.get(terrain)?.find((s) => ['subject', 'hours', 'drones', 'battery'].every((k) => s[k] === request[k])
     && near(s.lastSeen, request.lastSeen) && near(s.home, request.home));
   if (!hit) return null;
   hit.plan ??= fetch(hit.file).then((r) => r.json()).then((reply) => readPlan(terrain, reply));
@@ -157,6 +171,16 @@ export async function savedPlan(terrain, request) {
   }
 }
 
+/** Ask the server for the map around any point. The first time, it downloads it. */
+export async function requestPlace(lat, lon) {
+  const r = await fetch('/api/place', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lat, lon }), signal: AbortSignal.timeout(300000),
+  });
+  const reply = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(reply.error ?? `The server answered with an error (${r.status}).`), { refused: r.status === 400 });
+  return reply;
+}
+
 export async function requestPlan(terrain, request) {
   const saved = await savedPlan(terrain, request);
   if (saved) return saved;
@@ -167,7 +191,7 @@ export async function requestPlan(terrain, request) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      area: 'demo', last_seen: { lat, lon }, home: { lat: hlat, lon: hlon }, subject: request.subject,
+      area: terrain.id ?? 'demo', last_seen: { lat, lon }, home: { lat: hlat, lon: hlon }, subject: request.subject,
       hours_missing: request.hours, drones: request.drones, battery_min: request.battery,
     }),
     signal: AbortSignal.timeout(60000),

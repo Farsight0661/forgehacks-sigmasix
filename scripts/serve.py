@@ -12,12 +12,14 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 import _setup_path  # noqa: F401
 from sarplanner.config import REPO_ROOT
+from sarplanner.places import PlaceError, make_place
 from sarplanner.service import BadRequest, PlanService, demo_request
 
 
 class Handler(SimpleHTTPRequestHandler):
     service: PlanService
     lock = threading.Lock()  # plan one request at a time
+    map_lock = threading.Lock()  # and download one new map at a time
 
     def __init__(self, *a, **k):
         super().__init__(*a, directory=str(REPO_ROOT / "web"), **k)
@@ -36,7 +38,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_POST(self):
-        if self.path != "/api/plan":
+        if self.path not in ("/api/plan", "/api/place"):
             return self._json(404, {"error": "no such address"})
         try:
             size = int(self.headers.get("Content-Length") or 0)
@@ -44,14 +46,34 @@ class Handler(SimpleHTTPRequestHandler):
                 raise BadRequest("the request is empty or too big")
             req = json.loads(self.rfile.read(size))
             t = time.time()
+            if self.path == "/api/place":
+                return self._place(req)
             with self.lock:
                 out = self.service.plan(req)
             print(f"  planned in {time.time() - t:.1f} s")
             self._json(200, out)
         except json.JSONDecodeError:
             self._json(400, {"error": "the request is not valid JSON"})
-        except BadRequest as err:
+        except (BadRequest, PlaceError) as err:
             self._json(400, {"error": str(err)})
+
+    def _place(self, req):
+        """The map around any point. The first time, it has to be downloaded."""
+        try:
+            lat, lon = float(req["lat"]), float(req["lon"])
+        except (TypeError, KeyError, ValueError):
+            raise BadRequest("a place needs lat and lon") from None
+        t = time.time()
+        try:
+            with self.map_lock:
+                page = make_place(lat, lon)
+        except PlaceError:
+            raise
+        except Exception as err:  # a download can fail in many ways; the page needs an answer to all of them
+            print(f"  could not make the map: {type(err).__name__}: {err}")
+            return self._json(502, {"error": "The map for that spot could not be downloaded. Check the internet connection and try again."})
+        print(f"  map ready in {time.time() - t:.1f} s")
+        self._json(200, page)
 
 
 def main():
