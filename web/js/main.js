@@ -466,6 +466,7 @@ function showRival() {
     const lows = Math.abs(gap) < 2 ? 'they are about level' : `${gap > 0 ? 'TRACE' : `the ${short}`} finds ${Math.abs(gap)} more`;
     $('assume').textContent = `Of 100 simulated people ${smart.parked ? 'who stay put ' : ''}here, TRACE finds ${rangeAt(smart, horizon).slice(0, -1)}, the ${short} ${rangeAt(second, horizon).slice(0, -1)}. This replay shows the high number. At the low number, ${lows}.`;
   }
+  if (state.place.untested) $('assume').textContent += ' TRACE is untested here.';
   $('sideB').querySelector('h2').textContent = RIVALS[key].name;
   $('rivals').hidden = !state.plan.square || !state.plan.lawn;
   for (const b of $('rivals').children) b.setAttribute('aria-pressed', b.dataset.rival === key);
