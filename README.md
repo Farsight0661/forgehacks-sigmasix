@@ -1,6 +1,6 @@
 # TRACE: a search and rescue drone planner that looks in the likely places first
 
-ForgeHacks December 2026 · team sigmasix
+ForgeHacks December 2026
 
 When someone goes missing, drones usually fly a "lawnmower" sweep: back and
 forth over the whole area, giving every spot the same attention. This project
