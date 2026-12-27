@@ -393,7 +393,7 @@ function load() {
     scene.setPlan(0, state.hero.smart);
     scene.setBox(null);
     scene.views[0].droneSize = 46;
-    Object.assign(scene.views[0], { next: 0.01, sparse: true, tail: 4 });
+    Object.assign(scene.views[0], { next: 0.01, sparse: true, tail: 4, glide: 0.3 });
   }
   if (v === 'plan') {
     clearSecond();
@@ -625,7 +625,7 @@ function drawPins() {
     if (v.plan && !phone.matches && (home || state.view === 'plan')) {
       v.plan.routes.forEach((route, k) => {
         const at = droneAt(route, v.time, r.battery);
-        if (at.state === 'flying' && (v.only == null || v.only === k)) add(`drone${k}`, 'pin-drone', home ? `Drone ${k + 1}` : `Drone ${k + 1}, ${Math.round(at.battery * 100)}%`, [at.x, at.y], 100);
+        if (at.state === 'flying' && (v.only == null || v.only === k)) add(`drone${k}`, 'pin-drone', home ? `Drone ${k + 1}` : `Drone ${k + 1}, ${Math.round(at.battery * 100)}%`, ...Object.values(scene.drone(v, k)));
       });
     }
     if (!home && plan && !plan.smart.stats) add('box', 'pin-box', 'Search box', [plan.box.x0 + 60, plan.box.y1 - 60]);
@@ -728,19 +728,24 @@ function advance(dt) {
   readouts();
   if (!scene || state.view === 'results' || (state.view === 'home' && scrollY > innerHeight)) return false;
   if (state.view === 'home') {
-    const { smart, request } = state.hero;
-    // Hurry through battery swaps, so there is nearly always a drone in the air.
-    const flying = smart.routes.some((r) => droneAt(r, heroTime, request.battery).state === 'flying');
+    const { smart } = state.hero;
+    // Hurry through battery swaps, so there is nearly always a drone in the air. Speed up and slow down gently.
+    const idle = Math.min(...smart.routes.map((r) => {
+      const s = r.swaps.find((q) => heroTime >= q.from && heroTime < q.to);
+      return s ? Math.min(heroTime - s.from, s.to - heroTime) : 0;
+    }));
     if (!still.matches) {
       // At the end, fade the flight out and start again.
       const over = heroTime >= Math.min(120, smart.end - 2);
       heroShown = Math.max(0, Math.min(1, heroShown + (over ? -dt : dt) * 1.2));
-      if (!over) heroTime += dt * (flying ? 0.55 : 6);
+      if (!over) heroTime += dt * Math.min(6, 0.4 + 4 * idle);
       else if (!heroShown) heroTime = 4;
     }
     Object.assign(scene.views[0], { time: heroTime, shown: heroShown });
   } else if (state.plan) {
+    const minutes = Math.max(0.15, 0.3 * Number($('speed').value));
     scene.views.forEach((v, i) => {
+      v.glide = minutes;
       const f = state.view === 'compare' ? foundAt(i ? rival() : state.plan.smart, state.person) : null;
       v.time = f != null ? Math.min(f, state.time) : state.time;
     });

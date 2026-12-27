@@ -251,6 +251,26 @@ class Swept {
   }
 }
 
+/**
+ * Where to draw a drone: its place averaged over the minutes either side of now. For drawing only.
+ * Sped up, the planner's 100 m legs turn several times a second, which looks like shaking.
+ */
+function glide(route, t, minutes) {
+  const N = 12;
+  const start = route.points[0].t;
+  let x = 0, y = 0, east = 0, south = 0, sum = 0;
+  for (let k = -N; k <= N; k++) {
+    const p = droneAt(route, Math.max(start, t + (minutes * k) / (N + 1)), 1);
+    const w = N + 1 - Math.abs(k);
+    x += p.x * w;
+    y += p.y * w;
+    east += p.x * Math.sign(k) * w;
+    south += p.y * Math.sign(k) * w;
+    sum += w;
+  }
+  return { x: x / sum, y: y / sum, east: east / sum, south: south / sum };
+}
+
 export class Scene {
   constructor(canvas, terrain) {
     this.canvas = canvas;
@@ -391,6 +411,12 @@ export class Scene {
 
   setBox(box) {
     this.uniforms.box.value.set(...(box ? [box.x0, box.y0, box.x1, box.y1] : [0, 0, 0, 0]));
+  }
+
+  /** Where a view's drone is drawn, as a ground position and metres above it. */
+  drone(view, k) {
+    const { x, y, z } = view.drones[k].position;
+    return { at: [x, z], up: (y - this.height(x, z)) / LIFT };
   }
 
   height(x, y) { return this.terrain.elevation(x, y) * LIFT; }
@@ -650,20 +676,25 @@ export class Scene {
           p.material.uniforms.next.value = v.next ?? 8;
           p.material.uniforms.spacing.value = Math.max(40, reach / 55);
         });
+        // Round corners by at most about 12 pixels, so a drone never looks off its line.
+        const near = Math.min(v.glide ?? 0.3, (reach / r.h) * 0.05);
         v.plan.routes.forEach((route, i) => {
           const at = droneAt(route, v.time, battery);
           const d = v.drones[i];
-          d.position.set(at.x, this.over(at.x, at.y, v.alt), at.y);
+          const { x, y, east, south } = glide(route, v.time, near);
+          d.position.set(x, this.over(x, y, v.alt), y);
           d.visible = v.only == null || v.only === i;
           const dist = this.camera.position.distanceTo(d.position);
           d.scale.setScalar((dist * 0.62 * (v.droneSize ?? 46) * Math.max(0.001, v.shown ?? 1)) / r.h);
-          if (at.state === 'flying') {
+          if (at.state === 'flying' && Math.hypot(east, south) > 5) {
             // Turn into a corner instead of snapping round it.
-            const turn = Math.atan2(Math.sin(-at.heading - d.rotation.y), Math.cos(-at.heading - d.rotation.y));
-            d.rotation.y += this.dt && d.userData.flown ? turn * (1 - Math.exp(-7 * this.dt)) : turn;
+            const aim = -Math.atan2(south, east) - d.rotation.y;
+            const turn = Math.atan2(Math.sin(aim), Math.cos(aim));
+            const most = 4 * this.dt;
+            d.rotation.y += this.dt && d.userData.flown ? Math.max(-most, Math.min(most, turn * (1 - Math.exp(-6 * this.dt)))) : turn;
             d.userData.flown = true;
           }
-          if (!this.still) d.userData.spin.forEach((b, k) => { b.rotation.y += (k % 2 ? 40 : -40) * this.dt; });
+          if (!this.still) d.userData.spin.forEach((b, k) => { b.rotation.y += (k % 2 ? 24 : -24) * this.dt; });
         });
       }
       gl.render(this.scene, this.camera);
