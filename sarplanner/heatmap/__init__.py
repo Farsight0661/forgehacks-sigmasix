@@ -1,4 +1,4 @@
-"""Lost-person likelihood heat maps (teammate: ML / heat map).
+"""Lost-person likelihood heat maps.
 
 ``placeholder.py`` is a hand-written stand-in so the planner and viewer can be
 built before the real model exists. The real model goes in a new module here

@@ -1,6 +1,6 @@
 # Time passing during a search
 
-A search takes hours, and lost people often keep walking. This is how TRACE and our
+A search takes hours, and lost people often keep walking. This is how TRACE and my
 tests handle that.
 
 **The simulated people walk on.** Each one stops when their moving time runs out.
@@ -33,16 +33,16 @@ the lawnmower fly fixed patterns and can't react to time at all.
 the same share of people with and without it: 33.3% against 33.1% in 3 hours, and 50.8%
 against 50.7% in 12 (one drone, training parks, fresh-chance count). The strict count is
 also level. For people who stay put it is slightly worse after 12 hours, by 2 to 3%.
-Only about 1 in 6 simulated people were still moving once the search began. We keep it
+Only about 1 in 6 simulated people were still moving once the search began. I keep it
 because it matches how people behave, not because it scores better
 (`results/time_training_parks_12h.json`, `results/time_lassen_12h.json`).
 
 The final test, in three other parks, says much the same, with one exception. With four
 drones over 12 hours, moving the map on found 0.8 to 1.0 more people in every 100 (1.02 to
 1.03 times as many). For people who stay put it found 0.3 to 1.5 fewer in every 100. Both
-are small, so we don't claim it as a gain.
+are small, so I don't claim it as a gain.
 
-**Searching for 12 hours.** We also run a 12-hour search, beside the 3-hour one. FEMA's
+**Searching for 12 hours.** I also run a 12-hour search, beside the 3-hour one. FEMA's
 glossary puts a normal operational period at
 [12 to 24 hours](https://training.fema.gov/emiweb/is/icsresource/assets/Glossary%20of%20Related%20Terms.pdf).
 The length was fixed before any corrected result was seen. It assumes the crew, the

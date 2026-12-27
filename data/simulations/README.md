@@ -23,7 +23,7 @@ and the same 30 simulated people in each.
 | `people.csv.gz` | a person | the minute each method spotted them. Empty = never found |
 | `walks.csv.gz` | a person every 10 minutes | where they were. Empty = outside the search area |
 | `people_other_habits.csv.gz` | a person | the same for people with different walking habits (a stress test) |
-| `people_first_rules.csv.gz` | a person | the same for people following our first, flawed walking rules (a stress test) |
+| `people_first_rules.csv.gz` | a person | the same for people following my first, flawed walking rules (a stress test) |
 
 `search` and `person` link the files together. `luck` is the person's dice roll: a low
 number means they are hard to spot. It is the same for every method, so nobody gets
@@ -35,12 +35,12 @@ lucky dice.
 
 * `smart`: the method. `smart` is TRACE, `lawnmower` and `expanding_square` are the
   standard patterns, `smart_fixed_map` is TRACE without moving its map on with time, and
-  `smart_rings` is our planner with a simple "distance from last seen" map.
+  `smart_rings` is my planner with a simple "distance from last seen" map.
 * `nearest`: launched from the nearest road.
 * `1drones`: how many drones.
 * `move` or `stay`: the person may walk on during the search, or stays put.
 * `fresh` or `once`: every pass over someone under trees is a fresh chance, or they get
-  one chance per place. The truth is in between, so we quote both.
+  one chance per place. The truth is in between, so I quote both.
 
 ## Other data
 
@@ -70,9 +70,9 @@ you get the same people and the same results.
 
 **Not saved here: the training set.** The model learned from 3.36 million simulated people,
 about 3 million rows, which is too big for GitHub. `python scripts/train_model.py` makes the
-same people again (seed 1) and retrains the model in about three minutes. We tried it: the
+same people again (seed 1) and retrains the model in about three minutes. I tried it: the
 people are identical and the heat maps match to about 12 digits. Keep the
-shipped `models/likelihood.json.gz` if you want exactly our results.
+shipped `models/likelihood.json.gz` if you want exactly my results.
 
 **Also not saved: every flight path of every method**, for size. The commands above fly
 them again exactly. The demo flights are in `web/data/plan.json`.
