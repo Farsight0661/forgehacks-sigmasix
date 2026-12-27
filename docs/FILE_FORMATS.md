@@ -164,13 +164,16 @@ format change; with one drone, the list has one entry.
 | `waypoints[].lat`, `lon` | Degrees, WGS84 (the normal GPS kind) |
 | `waypoints[].alt_amsl_m` | Height above **mean sea level**, metres |
 | `waypoints[].alt_agl_m` | Height above the **ground** right under the point (must be ≥ 0) |
-| `waypoints[].hold_s` | Seconds to hover there (0 = fly through) |
+| `waypoints[].hold_s` | Seconds to stay there (0 = fly through). At home with `alt_agl_m` 0 it is a battery swap on the ground |
+| `waypoints[].t_s` | Optional. Arrival time in seconds after launch, battery swaps included |
+| `waypoints[].sortie` | Optional. Which battery this point belongs to: 1, 2, 3, ... |
 | `stats` | Anything the planner wants to report. Use these names when you can: `distance_m`, `flight_time_s`, `probability_covered` (0 to 1), `swath_m`, `agl_m` |
 
 Rules:
 
 * The drone takes off from `home`, flies the waypoints in order, and returns
-  home. Do not repeat home as the first or last waypoint.
+  home. Do not repeat home as the first or last waypoint. (Plans that use
+  several batteries do start and end each one above home, so the climb is clear.)
 * The planner is responsible for clearing the terrain **between** waypoints,
   not just at them. Keep waypoints close enough together (about 150 m or less
   in hilly ground).
@@ -191,6 +194,7 @@ for wp in m.drones[0].waypoints:
 from sarplanner.mission.export import export_mission
 export_mission(m, "data/processed/demo", "lawnmower")
 # writes lawnmower_drone1.plan (QGroundControl) and lawnmower_drone1.waypoints
+# a plan with several batteries gives one file each: lawnmower_drone1_battery1.plan, ...
 ```
 
 The exporter converts heights to "metres above home" (MAVLink frame 3,

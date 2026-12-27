@@ -1,0 +1,44 @@
+{
+ "park": "lassen",
+ "slope_bands_deg": [
+  "0-10",
+  "10-20",
+  "20-30",
+  "30-40",
+  "40-50",
+  "50-90"
+ ],
+ "model_likelihood_vs_same_distance": [
+  0.93,
+  0.85,
+  1.08,
+  1.35,
+  1.47,
+  1.18
+ ],
+ "simulated_likelihood_vs_same_distance": [
+  0.95,
+  0.87,
+  1.09,
+  1.32,
+  1.36,
+  0.93
+ ],
+ "model_off_trail_likelihood_vs_same_distance": [
+  0.82,
+  0.88,
+  1.12,
+  1.42,
+  1.5,
+  1.2
+ ],
+ "simulated_off_trail_likelihood_vs_same_distance": [
+  0.76,
+  0.91,
+  1.16,
+  1.43,
+  1.42,
+  0.96
+ ],
+ "model_45deg_vs_15deg_nothing_else_changed": 2.99
+}

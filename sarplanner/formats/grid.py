@@ -148,6 +148,31 @@ class Grid:
             layer_info=layer_info or {},
         )
 
+    def refine(self, k: int, names) -> "Grid":
+        """The layers ``names`` with every cell cut into k x k smaller cells."""
+        if k == 1:
+            return self
+        g = self.new_like({n: np.repeat(np.repeat(self.layers[n], k, 0), k, 1) for n in names}, self.kind)
+        g.cell_size_m = self.cell_size_m / k
+        return g
+
+    def crop(self, row0: int, col0: int, rows: int, cols: int) -> "Grid":
+        """The part of this grid that starts at (row0, col0)."""
+        if row0 < 0 or col0 < 0 or row0 + rows > self.rows or col0 + cols > self.cols:
+            raise ValueError("crop goes outside the grid")
+        return Grid(
+            layers={k: v[row0 : row0 + rows, col0 : col0 + cols].copy() for k, v in self.layers.items()},
+            crs=self.crs,
+            origin_x=self.origin_x + col0 * self.cell_size_m,
+            origin_y=self.origin_y - row0 * self.cell_size_m,
+            cell_size_m=self.cell_size_m,
+            kind=self.kind,
+            area_name=self.area_name,
+            bbox_lonlat=list(self.bbox_lonlat),
+            layer_info=dict(self.layer_info),
+            extra=dict(self.extra),
+        )
+
 
 class GridFormatError(ValueError):
     """Raised when a grid file breaks the shared format."""
