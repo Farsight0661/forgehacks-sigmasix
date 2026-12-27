@@ -255,17 +255,18 @@ body:not([data-done]) .legend .after { display: none; }
 .assume { position: fixed; z-index: 8; left: 50%; bottom: 100px; translate: -50% 0; width: max-content; padding: 7px 11px 4px; border-radius: 4px; background: #0b0f10e0; font-size: 14px; font-weight: 600; }
 
 /* Results */
-.results { position: relative; padding: calc(var(--bar) + 48px) 24px 80px; }
+.results { position: relative; padding: calc(var(--bar) + 32px) 24px 80px; }
 .tag { display: inline-block; padding: 7px 12px 4px; border-radius: 4px; background: #ffd23f; color: #1c1500; font-weight: 700; font-size: 15px; }
 .tag:empty { display: none; }
-.results h1 { margin-top: 20px; font-size: clamp(34px, 4.3vw, 56px); font-weight: 900; max-width: 19em; }
+.results h1 { margin-top: 20px; font-size: clamp(32px, 3.2vw, 42px); font-weight: 900; }
 .results .lede { margin-top: 14px; max-width: 44em; }
 .early { margin-top: 10px; font-weight: 700; color: #ffd23f; }
-#resPeople { margin-top: 28px; display: grid; gap: 24px; }
+#resPeople { margin-top: 22px; display: grid; gap: 24px; }
 #resPeople section { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 44px; padding-top: 16px; border-top: 1px solid var(--line); }
 .rowhead { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
-.rowhead h2 { color: var(--soft); }
-.rowhead p { font-size: 23px; font-weight: 800; }
+.rowhead p { color: var(--soft); }
+.lowend { margin-top: 20px; font-size: 19px; font-weight: 700; }
+#resMissed { margin-top: 10px; }
 .hundred p { display: flex; align-items: baseline; gap: 10px; font-weight: 700; }
 .hundred span { font-size: 19px; margin-right: auto; }
 .hundred b { font-size: 50px; font-weight: 900; line-height: 1; }
@@ -352,7 +353,7 @@ dialog .quiet { min-height: 44px; }
   #resPeople section { gap: 14px 12px; }
   .hundred p { flex-wrap: wrap; gap: 0 6px; } .hundred span { width: 100%; font-size: 14px; white-space: nowrap; } .hundred b { font-size: 38px; } .hundred small { font-size: 13px; }
   .crowd { grid-template-columns: repeat(10, 1fr); gap: 3px 1px; } .crowd svg { height: 17px; }
-  .rowhead h2 { font-size: 18px; } .rowhead p { font-size: 18px; }
+  .rowhead h2 { font-size: 20px; } .lowend { font-size: 17px; }
   .ways { display: flex; flex-direction: column; }
   table { min-width: 0; width: 100%; font-size: 13px; } th, td { padding-right: 8px; } th:last-child, td:last-child { padding-right: 0; }
   [data-view=plan] .stage { bottom: auto; height: 46svh; }
