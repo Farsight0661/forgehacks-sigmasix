@@ -25,8 +25,8 @@ export function showResults(b, long) {
   const low = high.trees_one_chance;
   const views = low
     ? [
-      { title: 'If a second look through trees never helps', score: low, setups: b.setups.map((s) => ({ ...s, ...s.trees_one_chance })), hours: b.trees_one_chance.by_hours_missing },
-      { title: 'If every look through trees is a new chance', score: high, setups: b.setups, hours: b.by_hours_missing },
+      { end: 'Low end: a second look never helps', title: 'If a second look through trees never helps', score: low, setups: b.setups.map((s) => ({ ...s, ...s.trees_one_chance })), hours: b.trees_one_chance.by_hours_missing },
+      { end: 'High end: every look is a new chance', title: 'If every look through trees is a new chance', score: high, setups: b.setups, hours: b.by_hours_missing },
     ]
     : [{ title: '', score: high, setups: b.setups, hours: b.by_hours_missing }];
   const hours = b.horizon_min / 60;
@@ -42,22 +42,28 @@ export function showResults(b, long) {
   $('resTitle').textContent = signs.every((s) => s > 0) ? 'TRACE finds more lost people than a standard search'
     : signs.every((s) => s >= 0) && signs.includes(1) ? 'TRACE finds as many lost people as a standard search, or more'
       : signs.includes(1) ? 'TRACE finds more lost people only if repeat looks help' : 'TRACE did not beat a standard search';
-  $('resSub').textContent = `Each picture is 100 simulated lost people. The bright ones were found.${low ? ' Nobody has measured how much a second look through trees helps, so we tested both ways.' : ''}`;
+  $('resSub').textContent = `In simulation, we flew the same drone three ways and counted who it found. Each picture is 100 simulated lost people, and the bright ones were found in ${hours} hours.`;
   $('resEarly').hidden = !!low;
+
+  // One picture, of the high end. The low end sits right under it in words, so the best case never stands alone.
+  const main = views.at(-1);
+  const row = document.createElement('section');
+  const head = make('div', '', { className: 'rowhead' });
+  const than = main.sign ? `${Math.abs(main.gap)} ${main.sign > 0 ? 'more' : 'fewer'} than` : 'about as many as';
+  head.append(make('h2', `${low ? 'At the high end, ' : ''}TRACE finds ${than} the spiral`));
+  if (low) head.append(make('p', 'This counts every pass over the same trees as a new chance to spot someone.'));
+  row.append(head, ...METHODS.map((m) => people(m, whole(main.score.found_end[m.key]))));
+  $('resPeople').replaceChildren(row);
+  $('resLow').hidden = !low;
+  if (low) {
+    const [trace, spiral, grid] = METHODS.map((m) => whole(low.found_end[m.key]));
+    $('resLow').textContent = `At the low end, TRACE finds ${trace}, the spiral ${spiral} and the grid ${grid}. That is if a second pass over the same trees never helps. Nobody has measured which end is closer to real life.`;
+  }
   // The stress test that hurts most: people who follow our first walking rules, scored at the low end.
   const worst = (low ?? high).old_walkers;
   $('resCaution').hidden = worst.smart > worst.expanding_square;
-  $('resCaution').textContent = `The small lead is not certain. When we changed how the simulated people walk, TRACE found ${whole(worst.smart)} of 100 and the spiral ${whole(worst.expanding_square)}${low ? ', if second looks never help' : ''}.`;
-  $('resPeople').replaceChildren(...views.map((v) => {
-    const row = document.createElement('section');
-    const than = v.sign ? `${Math.abs(v.gap)} ${v.sign > 0 ? 'more' : 'fewer'} than` : 'about as many as';
-    const says = `TRACE finds ${than} the spiral`;
-    const head = make('div', '', { className: 'rowhead' });
-    if (v.title) head.append(make('h2', v.title));
-    head.append(make('p', says));
-    row.append(head, ...METHODS.map((m) => people(m, whole(v.score.found_end[m.key]))));
-    return row;
-  }));
+  $('resCaution').textContent = `The small ${low ? 'low-end ' : ''}lead is not certain. When we changed how the simulated people walk, TRACE found ${whole(worst.smart)} and the spiral ${whole(worst.expanding_square)}.`;
+  $('resMissed').textContent = `Why are so many missed? About ${100 - whole(b.in_area_share)} of every 100 had already left the search area, trees hide people from the camera, and one drone can't cover everything in ${hours} hours.`;
 
   $('resLong').hidden = $('longFig').hidden = !long;
   if (long) {
@@ -90,7 +96,7 @@ export function showResults(b, long) {
   ].map((text) => make('li', text)));
   $('resDrone').hidden = !low;
 
-  let shown = 0;
+  let shown = views.length - 1; // start with the end the main picture shows
   const minutes = b.minutes;
   const chart = () => {
     drawChart($('chart'), minutes, views[shown].score.curves);
@@ -107,7 +113,7 @@ export function showResults(b, long) {
     for (const [i, el] of [...$('resWays').children].entries()) el.setAttribute('aria-pressed', i === shown);
   };
   $('resWays').hidden = !low;
-  $('resWays').replaceChildren(...views.map((v, i) => make('button', v.title, { type: 'button', onclick: () => { shown = i; details(); } })));
+  $('resWays').replaceChildren(...views.map((v, i) => make('button', v.end ?? '', { type: 'button', onclick: () => { shown = i; details(); } })));
   details();
   new ResizeObserver(chart).observe($('chart'));
 
