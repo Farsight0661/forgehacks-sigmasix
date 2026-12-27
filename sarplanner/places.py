@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 
 from .config import DATA_DIR, REPO_ROOT, widen_bbox
-from .data.build_grid import build_terrain_grid, grid_frame, resample_elevation, utm_crs_for
+from .data.build_grid import build_terrain_grid, distance_to, grid_frame, resample_elevation, utm_crs_for
 from .data.elevation import download_elevation
 from .data.overture import BUCKET, RELEASE, SOURCES, categorize
 from .data.worldcover import use_satellite_forest
@@ -169,7 +169,7 @@ def start_points(grid: Grid, near=None) -> tuple[tuple[int, int], tuple[int, int
     """Cells for the last-seen point and the launch point.
 
     ``near`` is the chosen cell, moved ashore if it is in a lake. Without it: the trail
-    cell nearest the middle that is a walk away from a road.
+    cell nearest the middle that is a walk away from roads and buildings.
     """
     lake = lake_mask(grid["water"]) == 1
     middle = np.array(grid.shape) // 2
@@ -177,6 +177,7 @@ def start_points(grid: Grid, near=None) -> tuple[tuple[int, int], tuple[int, int
     ok = ~lake
     if near is None:
         walk = ok & (grid["trail"] == 1) & (grid["dist_road_m"] > 300) & (grid["dist_road_m"] < 1500)
+        walk &= distance_to(grid["building"], grid.cell_size_m) > 400
         ok = walk if walk.any() else ok
     land = np.argwhere(ok)
     if not len(land):

@@ -1,6 +1,6 @@
 // The "Where is the search?" window: a world map, coordinates, and the ready-made parks.
 
-import { requestPlace } from './backend.js';
+import { requestPlace, toLonLat } from './backend.js';
 
 const $ = (id) => document.getElementById(id);
 const NOTES = {
@@ -202,7 +202,7 @@ export function setUpPlaces({ bear, current, canDownload, prepare, choose }) {
     draw();
   };
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(Math.exp(-e.deltaY * 0.0022), ...spot(e)); }, { passive: false });
-  $('zoomIn').onclick = () => zoomBy(2, ...(point ? toScreen(point) : []));
+  $('zoomIn').onclick = () => zoomBy(2, ...(point || view.zoom === 1 ? toScreen(point ?? toLonLat(current(), ...current().last_seen)) : []));
   $('zoomOut').onclick = () => zoomBy(0.5);
   addEventListener('resize', draw);
 
