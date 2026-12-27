@@ -1,6 +1,6 @@
 # Simulated flight: PX4 + Gazebo
 
-Goal: fly our exported mission in the PX4 simulator (the same autopilot code
+Goal: fly an exported mission in the PX4 simulator (the same autopilot code
 a real drone runs) and record it for the demo video.
 
 ## Setup on Windows (WSL2)
@@ -26,7 +26,7 @@ https://docs.px4.io/main/en/dev_setup/dev_env_windows_wsl.html
 
 ## Fly a mission
 
-1. Start the sim at our area's take-off point (use `home` from `config/areas.yaml`
+1. Start the sim at the area's take-off point (use `home` from `config/areas.yaml`
    and the ground height from `home.alt_amsl_m` in the waypoint `.json`):
    ```bash
    cd PX4-Autopilot
@@ -37,7 +37,7 @@ https://docs.px4.io/main/en/dev_setup/dev_env_windows_wsl.html
    → **Upload**.
 4. **Fly** tab → slide to start the mission.
 
-## To do (sim owner)
+## To do
 
 - [ ] Get the steps above working and fix anything that's out of date.
 - [ ] Optional: a `pymavlink`/MAVSDK script that uploads the `.waypoints` file

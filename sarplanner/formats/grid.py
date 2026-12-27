@@ -30,7 +30,7 @@ import numpy as np
 FORMAT_NAME = "sar-grid"
 FORMAT_VERSION = 1
 
-# The two kinds of grid file the team passes around.
+# The two kinds of grid file the parts pass around.
 KIND_TERRAIN = "terrain"
 KIND_HEATMAP = "heatmap"
 

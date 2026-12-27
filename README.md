@@ -1,6 +1,6 @@
 # TRACE: a search and rescue drone planner that looks in the likely places first
 
-ForgeHacks December 2026
+ForgeHacks December 2026 · solo project
 
 When someone goes missing, drones usually fly a "lawnmower" sweep: back and
 forth over the whole area, giving every spot the same attention. This project
@@ -12,7 +12,7 @@ How it works:
 1. **Map**: download real elevation (USGS 3DEP) and trails, roads, water
    and buildings (OpenStreetMap) and tree cover (ESA WorldCover 2021 satellite map),
    and combine them into one grid.
-2. **Predict**: a model we trained turns the grid, the last-seen point, the type
+2. **Predict**: a model I trained turns the grid, the last-seen point, the type
    of person and the hours missing into a heat map of where they probably are.
 3. **Plan**: fly to the hot spots first. After each battery with nothing found,
    update the heat map and plan the next one.
@@ -23,7 +23,7 @@ Several drones can share one search: ask for 2 to 6 and they split the heat map.
 
 ## Does it work?
 
-We planned **360 simulated searches** in three parks the model had never learned from,
+I planned **360 simulated searches** in three parks the model had never learned from,
 and scored each on 30 simulated people (10,800 in all). Every method had the same
 drones, batteries, camera and launch point. The drone settings come from a real drone,
 the [Freefly Astro with a thermal camera](docs/DRONE.md). People keep walking during the
@@ -40,8 +40,8 @@ search until they would have stopped. Share of people found within 3 hours:
 fresh chance of spotting someone. The low number says it doesn't (one chance per place),
 the high number says it does. The truth is in between. Always quote both ends.
 
-**The low end is not a safe lead.** It depends on how we think lost people walk. With
-people who follow our first, flawed walking rules, one drone running TRACE finds slightly
+**The low end is not a safe lead.** It depends on how I think lost people walk. With
+people who follow my first, flawed walking rules, one drone running TRACE finds slightly
 *fewer* people than the square at the low end (0.97 times, range 0.94 to 1.00; 0.94 if
 people also stay put), and 1.42 times as many at the high end.
 
@@ -51,7 +51,7 @@ the person was last seen.
 More detail on the one-drone result:
 
 * The 95% ranges for the lead are 1.12 to 1.21 at the low end and 1.66 to 1.84 at the high end.
-* One park, Bear Lake, prompted a design change after we saw plans for it, so it is not
+* One park, Bear Lake, prompted a design change after I saw plans for it, so it is not
   fully unseen. The other two together give 1.20 to 1.84 times.
 * The same planner with a simple "distance from last seen" map finds 13 to 22%. The
   trained model adds 20 to 25% more people than that.
@@ -68,7 +68,7 @@ methods catch up when they have longer to search:
 
 * It assumes the crew and the weather last 12 hours, with up to 31 charged batteries for
   each drone.
-* With people who follow our first walking rules there is no lead at the low end: 0.97
+* With people who follow my first walking rules there is no lead at the low end: 0.97
   times with one drone (0.95 to 1.00) and 0.99 with four (0.98 to 1.01). At the high end
   it is 1.37 and 1.18 times.
 * TRACE's map moves on as time passes. That made almost no difference:
@@ -83,7 +83,7 @@ methods catch up when they have longer to search:
 | Good day: faster, longer battery, good spotting | 29 to 41% | 25 to 28% | 1.18 to 1.48 times |
 
 As a predictor, the model needs to search 1.7% of the map to reach half of the
-people still in the area. Distance alone needs 4.1% and our first hand-written
+people still in the area. Distance alone needs 4.1% and my first hand-written
 rules needed 7.5%.
 
 What this does **not** show:
@@ -92,24 +92,24 @@ What this does **not** show:
   statistics from real searches (`results/hiker_check.json` compares them), but
   the model learned from the same kind of simulation it was tested on. No real
   search has been tested.
-* Our simulated hikers end up on trails, roads or streams more often than real
+* My simulated hikers end up on trails, roads or streams more often than real
   ones did (55% against 42%). That probably helps TRACE.
 * **The chances of spotting someone are borrowed or judged**, not measured on
   people with this camera: 78% in the open comes from a deer survey, and 25% under
-  trees is our judgement. See [docs/DRONE.md](docs/DRONE.md).
+  trees is my judgement. See [docs/DRONE.md](docs/DRONE.md).
 * TRACE moves its map on as time passes. That matches how people behave, but it
   did not find more people: no difference for people who walk on, and 2 to 3% fewer
   for people who stay put. See [docs/TIME.md](docs/TIME.md).
-* Avoiding steep ground is partly our choice; see `results/README.md`.
+* Avoiding steep ground is partly my choice; see `results/README.md`.
 * The heat map can be too tightly packed around the last-seen point after the
   first few hours, including at the Bear Lake demo spot.
 * Collisions between drones and take-off spacing are not modelled.
 * Next to cliffs the drone can be up to about 350 m above the ground below it.
   US rules normally cap drones at about 120 m, so a real flight there needs
   permission or a lower, slower route.
-* We have not flown a TRACE mission on a real Astro. Our files do not load on DJI drones.
+* I have not flown a TRACE mission on a real Astro. My files do not load on DJI drones.
 
-The launch point barely mattered when we tested it with our first drone settings, on the
+The launch point barely mattered when I tested it with my first drone settings, on the
 training parks: up to 12 roadside spots, moving between batteries, and carrying the drone
 in on foot all gave no gain. So TRACE launches from the nearest road.
 
@@ -137,28 +137,28 @@ or fly, run `python scripts/plan_search.py`; results land in
 
 ## What's where
 
-| Path | What it is | Owner |
-|---|---|---|
-| `config/areas.yaml` | Named search areas (bounding box, cell size, last known point) | everyone |
-| `scripts/` | Commands you run (see below) | everyone |
-| `sarplanner/formats/` | Read/write the two shared file formats. **Start here** | everyone |
-| `sarplanner/data/` | Download elevation + OSM and build the terrain grid | data |
-| `sarplanner/hikers/` | Simulated lost people, and the published numbers they are tuned to | ML |
-| `sarplanner/heatmap/` | The trained heat map (`model.py`). `placeholder.py` is the old hand-written one, kept to compare | ML |
-| `sarplanner/planner/` | `likelihood.py` is our planner, `baselines.py` the patterns it is compared with, `flight.py` how the drone flies and sees | planner |
-| `sarplanner/service.py` | Answers plan requests from the web page | everyone |
-| `models/` | The trained model and the demo terrain | ML |
-| `results/` | Scores from the tests | everyone |
-| `web/` | The web page (`web/data/` holds the files it reads) | front end |
-| `sarplanner/mission/` | Export waypoints to QGroundControl `.plan` / MAVLink `.waypoints` | sim |
-| `sarplanner/viz.py` | Quick preview pictures | everyone |
-| `sim/` | Notes for running PX4 + Gazebo (WSL2 on Windows) | sim |
-| `viewer/` | CesiumJS 3D view | viewer |
-| `tests/` | Automatic checks (`python -m pytest`) | everyone |
-| `docs/API.md` | What the web page sends and gets back | everyone |
-| `docs/FILE_FORMATS.md` | **The contract between parts**: grid file and waypoint list | everyone |
-| `data/simulations/` | Every simulated search and person behind the results, and the park maps | |
-| `data/raw/`, `data/processed/` | Downloads and outputs (not saved to git) | |
+| Path | What it is |
+|---|---|
+| `config/areas.yaml` | Named search areas (bounding box, cell size, last known point) |
+| `scripts/` | Commands you run (see below) |
+| `sarplanner/formats/` | Read/write the two shared file formats. **Start here** |
+| `sarplanner/data/` | Download elevation + OSM and build the terrain grid |
+| `sarplanner/hikers/` | Simulated lost people, and the published numbers they are tuned to |
+| `sarplanner/heatmap/` | The trained heat map (`model.py`). `placeholder.py` is the old hand-written one, kept to compare |
+| `sarplanner/planner/` | `likelihood.py` is my planner, `baselines.py` the patterns it is compared with, `flight.py` how the drone flies and sees |
+| `sarplanner/service.py` | Answers plan requests from the web page |
+| `models/` | The trained model and the demo terrain |
+| `results/` | Scores from the tests |
+| `web/` | The web page (`web/data/` holds the files it reads) |
+| `sarplanner/mission/` | Export waypoints to QGroundControl `.plan` / MAVLink `.waypoints` |
+| `sarplanner/viz.py` | Quick preview pictures |
+| `sim/` | Notes for running PX4 + Gazebo (WSL2 on Windows) |
+| `viewer/` | CesiumJS 3D view |
+| `tests/` | Automatic checks (`python -m pytest`) |
+| `docs/API.md` | What the web page sends and gets back |
+| `docs/FILE_FORMATS.md` | **The contract between parts**: grid file and waypoint list |
+| `data/simulations/` | Every simulated search and person behind the results, and the park maps |
+| `data/raw/`, `data/processed/` | Downloads and outputs (not saved to git) |
 
 ## Scripts
 

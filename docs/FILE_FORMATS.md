@@ -1,8 +1,8 @@
 # Shared file formats
 
-The project is split into parts that different people build at the same time.
+The project is split into separate parts.
 They only talk to each other through **two kinds of file**. If your code reads
-and writes these files correctly, it will plug into everyone else's.
+and writes these files correctly, it will plug into the rest.
 
 ```
  data scripts ──► terrain.npz ──► heat map model ──► heatmap.npz ──► planner ──► waypoints.json ──► mission export (.plan) ──► PX4 sim
@@ -205,7 +205,7 @@ the end.
 
 ## Changing a format
 
-Talk to the team first. Then bump `FORMAT_VERSION` in the matching file in
+Bump `FORMAT_VERSION` in the matching file in
 `sarplanner/formats/`, update this page, and update the tests in
 `tests/test_formats.py`. Adding a new optional layer or stat does **not** need a
 version bump.
